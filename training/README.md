@@ -1,76 +1,49 @@
-# MEGA AI — datos y entrenamiento de especialistas
+# MEGA — datos y mejora de modelos Gemini
 
-Cada especialidad tendrá su propio conjunto de datos y su propio adaptador LoRA:
+MEGA utilizará exclusivamente modelos de Google Gemini como modelos generativos. Los roles MEGA (DIRECTOR, CHAT, BUILD, SCRIPTING, UI, FX, GAMEPLAY y QA) son especializaciones de instrucciones, coordinación y evaluación; no son modelos independientes entrenados.
 
-- `mega-build`
-- `mega-scripting`
-- `mega-ui`
-- `mega-fx`
-- `mega-gameplay`
-- Opcionalmente `mega-director` y `mega-qa`
+## Qué hace Hugging Face en este proyecto
 
-## Modelo base y compatibilidad
+Hugging Face Hub se utilizará como almacén versionado para los datasets originales de MEGA. **No puede entrenar ni modificar los pesos internos de Gemini.** El uso gratuito del Hub permite alojar datos dentro de sus límites y políticas, pero no proporciona entrenamiento gratuito de Gemini.
 
-El modelo base aprobado para esta línea de trabajo es **`openai/gpt-oss-20b`**. No uses instrucciones, dependencias ni configuraciones de Qwen para entrenar este modelo.
+La documentación vigente de Google indica que el ajuste supervisado de Gemini se realiza mediante Gemini Enterprise Agent Platform / Vertex AI. Los archivos de ajuste deben subirse a Google Cloud Storage y el trabajo de ajuste se ejecuta en la infraestructura de Google. Puede generar cargos; no se debe iniciar sin revisar precios y autorización del titular de la cuenta.
 
-Puntos de referencia:
-- [OpenAI: fine-tuning de gpt-oss con Transformers](https://developers.openai.com/cookbook/articles/gpt-oss/fine-tune-transfomers)
-- [Hugging Face: recetas de entrenamiento gpt-oss](https://github.com/huggingface/gpt-oss-recipes)
-- [OpenAI: repositorio oficial gpt-oss](https://github.com/openai/gpt-oss)
+## Flujo actual
 
-La receta oficial de fine-tuning muestra Transformers `>=4.55.0`, TRL `>=0.20.0` y PEFT `>=0.17.0`, además de LoRA sobre capas lineales y parámetros de proyección de expertos porque gpt-oss-20b es una arquitectura MoE. La configuración exacta debe validarse con las versiones instaladas y el hardware elegido.
+1. Crear ejemplos originales y revisados por especialista.
+2. Validar que cada respuesta cumpla el contrato de MEGA: JSON con `reply` y `actions`.
+3. Convertir el formato interno de MEGA al formato JSONL de Gemini.
+4. Guardar y versionar los datos en un Dataset privado de Hugging Face.
+5. Cuando exista suficiente material y se autorice el coste, transferir el JSONL a Google Cloud Storage y evaluar un ajuste supervisado de Gemini.
+6. Comparar el modelo ajustado con Gemini base usando pruebas reservadas. No reemplazar el modelo de producción sin demostrar mejoras.
 
-## No mezclar roles
+## Archivos
 
-Un ejemplo de BUILD debe enseñar diseño espacial y acciones de construcción. Un ejemplo de SCRIPTING debe enseñar Luau, eventos, arquitectura cliente/servidor y validación. UI debe enseñar árboles CREATE_TREE, layout y contratos de interacción. FX debe enseñar propiedades y relaciones visuales. GAMEPLAY debe enseñar mecánicas y estados.
+- `mega-build-pilot.jsonl`: tres ejemplos originales de construcción; sirven para probar el formato, no para entrenar un modelo útil.
+- `prepare_gemini_dataset.py`: convierte los ejemplos al formato JSONL de ajuste de Gemini.
+- `publish_hf_dataset.py`: sube los archivos exportados a un Dataset de Hugging Face; privado por defecto.
+- `huggingface/README.md`: instrucciones del espacio de datasets.
+- `dataset.schema.json`: esquema interno de los ejemplos MEGA.
 
-Los conjuntos pueden compartir ejemplos de proyectos completos como contexto, pero cada ejemplo debe marcar claramente qué especialista está aprendiendo.
-
-## Formato
-
-Un archivo JSONL contiene un objeto JSON por línea con:
-- `specialist`: identificador del especialista.
-- `source_id`: identificador único del ejemplo.
-- `license`: procedencia/licencia del contenido.
-- `messages`: mensajes con roles `system`, `user` y `assistant`.
-
-La salida del asistente debe respetar el contrato del plugin: JSON con `reply` y `actions`. Consulta `dataset.schema.json` para el formato mínimo.
-
-## Piloto MEGA BUILD
-
-`mega-build-pilot.jsonl` contiene tres ejemplos originales de arquitectura: torre medieval, faro costero y pabellón moderno. Es un **piloto de formato y flujo**, no un conjunto suficientemente grande para afirmar que el especialista ya aprendió ni para publicar un adaptador.
-
-Validación y entrenamiento de prueba:
+## Preparar el piloto
 
 ```bash
-python training/train_lora.py --data training/mega-build-pilot.jsonl --output-dir artifacts/mega-build-pilot
+python training/prepare_gemini_dataset.py \
+  --input training/mega-build-pilot.jsonl \
+  --output training/exports/mega-build-gemini.jsonl
 ```
 
-El script valida el JSONL, registra el hash SHA-256 del dataset y prepara un adaptador LoRA. Requiere una GPU CUDA compatible y memoria suficiente; la receta de referencia de OpenAI usa una H100 de 80 GB. No se debe ejecutar en una máquina sin GPU compatible ni asumir que una GPU menor funcionará con estos valores.
+Para un experimento serio, Google recomienda comenzar con al menos 100 ejemplos y también recomienda un conjunto de validación. Separar entrenamiento, validación y prueba por proyecto/origen evita que construcciones casi idénticas aparezcan en varios conjuntos.
 
-El adaptador resultante queda en modo piloto. Antes de promoverlo:
-1. Crear conjuntos separados de entrenamiento, validación y prueba por proyecto/origen.
-2. Evaluar geometría, escala, apoyos, huecos, colisiones, paleta, materiales y fidelidad a la petición.
-3. Probar el adaptador con la misma versión de base en el runtime de inferencia.
-4. Confirmar compatibilidad de carga LoRA con la versión de vLLM utilizada por MEGA.
-5. Comparar contra el modelo base y el prompt actual; promover solo si hay mejoras medibles sin regresiones.
+## Seguridad y calidad
 
-## Calidad y procedencia
+- Utiliza ejemplos originales de MEGA o material cuya licencia permita expresamente ese uso.
+- No guardes claves API, tokens, datos personales ni código privado de terceros.
+- Revisa manualmente las acciones Roblox, coordenadas, dependencias, rutas, clases y código Luau.
+- No incluyas respuestas que inventen APIs, assets o capacidades del plugin.
+- Mantén un conjunto de prueba fijo que no se use para ajustar el modelo.
+- No publiques datasets privados sin revisar permisos y contenido.
 
-- Utiliza código original, ejemplos propios y documentación reutilizable conforme a sus licencias.
-- Registra fuente, licencia, autoría y fecha de cada conjunto externo que se incorpore.
-- No incluyas secretos, tokens, datos personales, código privado ni assets sin permiso.
-- Revisa manualmente los ejemplos antes de entrenar; descarta respuestas con APIs inventadas, rutas incorrectas o código que no pueda validarse.
-- Separa entrenamiento, validación y prueba por proyecto/origen para evitar que ejemplos casi idénticos aparezcan en más de una partición.
-- Conserva un conjunto de evaluación fijo que no se use para entrenar.
+## Importante
 
-## Registro obligatorio de cada adaptador
-
-- Identificador y versión del modelo base.
-- Commit/hash del dataset.
-- Configuración de entrenamiento.
-- Métricas de validación y prueba.
-- Informe de regresiones.
-- Ruta/versión del adaptador exportado.
-
-La promoción a producción debe ser manual después de aprobar el benchmark de Roblox Studio.
+La preparación y el almacenamiento de datasets pueden hacerse sin GPU local. El script de conversión usa la CPU solo durante unos segundos para procesar texto; no entrena ningún modelo. El ajuste real de Gemini no ocurre en Hugging Face y no es un servicio gratuito garantizado.
