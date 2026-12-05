@@ -819,6 +819,7 @@ test('retries geometry repair internally until the house passes validation', asy
   };
   try {
     assert.equal(mega.analyzeActionGeometry([weakHouse], 'Haz una casa moderna')[0].issues.length > 0, true);
+    assert.deepEqual(mega.analyzeActionGeometry([goodHouse], 'Haz una casa moderna')[0].issues, []);
     const result = await mega.generateMegaResponse({
       selectedModel:'mega-lite',
       message:'Haz una casa moderna',
