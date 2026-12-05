@@ -15,6 +15,6 @@ jobs:
         with:
           node-version: 20
       - name: Syntax check
-        run: node --check server.js && node --check mega-ai.js
+        run: node --check server.js && node --check mega-ai.js && node --check training/export_agents.js && node training/export_agents.js && python -m py_compile training/publish_hf_dataset.py
       - name: Unit tests
         run: node --test
