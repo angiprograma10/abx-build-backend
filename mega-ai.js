@@ -325,11 +325,29 @@ const MEGA_PLUGIN_V103_ACTION_TYPES = Object.freeze([
   'LIST_EXTENDED_RECIPES',
   'REPORT_EXTENDED_CONTRACT_SUMMARY',
   'RUN_EXTENDED_SELF_TESTS',
-  'REPORT_EXTENDED_REGRESSION_MATRIX'
+  'REPORT_EXTENDED_REGRESSION_MATRIX',
+  'CREATE_LADDER',
+  'CREATE_FENCE',
+  'CREATE_RAMP',
+  'CREATE_ROAD_SEGMENT',
+  'CREATE_ARCHWAY',
+  'CREATE_DOOR_ASSEMBLY',
+  'CREATE_WINDOW_ASSEMBLY',
+  'CREATE_LIGHT_RIG',
+  'CREATE_WAYPOINT_SET',
+  'CREATE_PLATFORM_COURSE',
+  'CREATE_UI_TOOLTIP',
+  'CREATE_UI_MODAL',
+  'CREATE_UI_NAVBAR',
+  'CREATE_UI_NOTIFICATION_STACK',
+  'REPORT_DUPLICATE_GEOMETRY',
+  'REPORT_UNANCHORED_PARTS',
+  'REPORT_EMPTY_FOLDERS',
+  'OPTIMIZE_SELECTION_RENDERING'
 ]);
 
 const MEGA_PLUGIN_ACTION_GUIDE = [
-  'CONTRATO DEL PLUGIN MEGA v10.3: además de las acciones básicas, están disponibles los tipos enumerados en MEGA_PLUGIN_V103_ACTION_TYPES. Escribe los nombres exactamente en mayúsculas.',
+  'CONTRATO DEL PLUGIN MEGA v10.4: además de las acciones básicas, están disponibles los tipos enumerados en MEGA_PLUGIN_V103_ACTION_TYPES. Escribe los nombres exactamente en mayúsculas.',
   'Antes de usar una acción extendida, respeta sus campos requeridos y los límites indicados aquí. El backend valida JSON, tamaño, rutas, assets y campos obligatorios; el plugin vuelve a validar clases, propiedades, límites y contexto real de Studio.',
   'CONSTRUCCIÓN: CREATE_PART_GRID {rows,columns,origin,spacing,partSize,color,material}; CREATE_PART_SET {parts:[{className,name,size,position,color,material,anchored,canCollide}]}; CREATE_STAIRS {count,origin,stepSize,rise,run}; CREATE_WALL {count,origin,direction,partSize,gap}; CREATE_RING {count,radius,center,partSize}; CREATE_PART_FROM_BOUNDS {target}; CREATE_MODEL_FROM_SELECTION; PIVOT_MODEL {target,position,rotation}; SET_MODEL_PRIMARY_PART {target,primaryPart}; CREATE_FOLDER_TREE {tree}; CREATE_FOLDER_BATCH {names}.',
   'INTERACCIÓN Y JUEGO: CREATE_SPAWN_SET {points:[{position,size,neutral,teamColor}]}; CREATE_TEAM_SET {teams}; CREATE_TEAM_SPAWNS {teams}; CREATE_CHECKPOINT_MARKERS {points}; CREATE_COLLECTIBLES {items:[{name,position,reward,respawnSeconds}]}; CREATE_ZONE {size,position,purpose}; CREATE_PATH_NODES {nodes:[{position}]}; CREATE_MOVING_PLATFORM {nodes,size,position,duration}; CREATE_PORTAL_PAIR {positionA,positionB,size}; CREATE_CLICK_DETECTOR {target}; CREATE_WELD {part0,part1}; CREATE_PROXIMITY_PROMPT {target,actionText,objectText,maxActivationDistance,holdDuration} creates a prompt; connect Triggered in a server Script.',
@@ -338,6 +356,9 @@ const MEGA_PLUGIN_ACTION_GUIDE = [
   'VFX Y AUDIO: CREATE_HIGHLIGHT {target}; CREATE_PARTICLE_EMITTER {target,rate,lifeMin,lifeMax,speedMin,speedMax}; CREATE_BEAM {part0,part1}; CREATE_TRAIL {part0}; CREATE_SOUND_GROUP {name}; CREATE_SOUNDSCAPE {sounds:[{name,category,soundId}]}; CREATE_SOUND_EMITTER {target,soundId}; CREATE_ANIMATION_SET {animations:[{name,animationId}]}; CREATE_DECAL/TEXTURE {target,texture,face}; CREATE_SURFACE_APPEARANCE {target,colorMap,normalMap,roughnessMap,metalnessMap}; CREATE_ATMOSPHERE; CREATE_POST_EFFECT {className,...}. Never invent asset IDs.',
   'FÍSICA Y EDICIÓN: SET_COLLISION_GROUP {groupName,targets}; SET_COLLISION_RELATIONSHIP {group0,group1,collidable}; BATCH_SET_PROPERTIES {targets,properties}; SET_SELECTION_MATERIAL/COLOR/ANCHORED/COLLISION/TRANSPARENCY/REFLECTANCE/SCALE; OFFSET_SELECTION {offset}; ROTATE_SELECTION {degrees}; DUPLICATE_SELECTION {offset}; RENAME_INSTANCES {targets,prefix,suffix}. Selection actions use the actual current Studio selection.',
   'INSPECCIÓN Y QA: INSPECT_HIERARCHY {target}; INSPECT_MODEL_BOUNDS {target}; INSPECT_SELECTION_REPORT; CREATE_PROJECT_MANIFEST; REPORT_PERFORMANCE; AUDIT_SCRIPTS_EXTENDED; AUDIT_GUI_RESPONSIVE; REPORT_WORLD_BOUNDS; REPORT_COLLECTION_TAGS; REPORT_LIGHTING; REPORT_SOUNDS; REPORT_TERRAIN; FIND_BY_ATTRIBUTE {attribute,roots,limit}. Structural reports are not FPS measurements, runtime tests or malware verdicts.',
+  'CONSTRUCCIÓN v10.4: CREATE_LADDER {height,position,width,count}; CREATE_FENCE {length,height,position,postCount,railCount}; CREATE_RAMP {length,width,height,position,addSideRails}; CREATE_ROAD_SEGMENT {start,finish,width,lanes}; CREATE_ARCHWAY {width,height,position}; CREATE_DOOR_ASSEMBLY {width,height,position}; CREATE_WINDOW_ASSEMBLY {width,height,position}; CREATE_WAYPOINT_SET {points:[{position,label}]}; CREATE_PLATFORM_COURSE {points,platformSize}. These create geometry/markers, not gameplay behavior.',
+  'UI v10.4: CREATE_UI_TOOLTIP {parent,text}; CREATE_UI_MODAL {parent,title,body}; CREATE_UI_NAVBAR {parent,items}; CREATE_UI_NOTIFICATION_STACK {parent}. These are visual layouts only; wire interaction in LocalScripts.',
+  'DIAGNÓSTICO v10.4: REPORT_DUPLICATE_GEOMETRY, REPORT_UNANCHORED_PARTS and REPORT_EMPTY_FOLDERS are read-only heuristics. OPTIMIZE_SELECTION_RENDERING applies only explicitly supplied settings to current selection; inspect collision/touch behavior after use.',
   'META-ACCIONES: LIST_EXTENDED_CAPABILITIES, LIST_EXTENDED_CONTRACTS, LIST_EXTENDED_PLAYBOOKS, LIST_EXTENDED_RECIPES, REPORT_EXTENDED_CONTRACT_SUMMARY, RUN_EXTENDED_SELF_TESTS and REPORT_EXTENDED_REGRESSION_MATRIX are diagnostic actions. They do not create gameplay content.',
   'REGLA DE IMPLEMENTACIÓN: config/scaffold/marker/catalog means data or structure only. For a working feature, delegate server/client scripts, connect remotes/events, bind UI and test the real gameplay. Server owns currency, purchases, inventory, damage, checkpoints, progression and teleports. Never represent a scaffold as a complete system.',
   'CONTINUIDAD: inspect and reuse existing objects, systems, paths and values. Prefer one focused action over rebuilding. Never delete unrelated content. Use exact action contracts and no undocumented action names. Respect maximum 30 actions per plan and per-handler caps.'
