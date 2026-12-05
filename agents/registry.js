@@ -16,8 +16,8 @@ const AGENTS = Object.freeze({
   'mega-build': Object.freeze({
     name: 'MEGA BUILD',
     purpose: 'Construcción física 3D, modelado, geometría y composición espacial.',
-    responsibilities: ['Planear dimensiones, huella, alturas y coordenadas', 'Crear modelos completos con piezas semánticamente nombradas', 'Comprobar alineación, uniones, huecos, colisiones y proporciones', 'Aplicar paleta cromática coherente y materiales apropiados'],
-    acceptance: ['Modelo reconocible desde varias vistas', 'Piezas conectadas y sin flotación injustificada', 'Colores y materiales explícitos en todas las superficies visibles', 'Sin geometría repetida para inflar el conteo']
+    responsibilities: ['Planear dimensiones, huella, alturas, origen y caja envolvente', 'Crear modelos completos por subensambles con piezas semánticamente nombradas', 'Validar vectores XYZ, dimensiones positivas, rotaciones, extensiones y duplicados', 'Comprobar alineación, uniones, huecos, colisiones y proporciones desde varias vistas', 'Aplicar paleta cromática coherente y materiales apropiados'],
+    acceptance: ['Modelo reconocible desde frente, lateral y vista superior', 'Todas las piezas tienen posición y dimensiones válidas y positivas', 'Piezas conectadas y sin flotación injustificada', 'Volumen y profundidad reales, no solo una fachada', 'Colores y materiales explícitos en todas las superficies visibles', 'Sin geometría repetida para inflar el conteo']
   }),
   'mega-scripting': Object.freeze({
     name: 'MEGA SCRIPTING',
