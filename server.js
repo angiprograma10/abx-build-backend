@@ -1369,20 +1369,15 @@ app.get('/', (_req, res) => {
     ok: true,
     service: 'MEGA AI Backend',
     version: '4.0.0-alpha.1',
-    aiConfigured: Boolean(megaStatus.configured || GEMINI_API_KEY || OPENAI_API_KEY || DEEPSEEK_API_KEY || GROQ_API_KEY || MISTRAL_API_KEY),
+    aiConfigured: Boolean(megaStatus.configured || GEMINI_API_KEY),
     providers: {
-      mega: megaStatus.configured,
-      gemini: Boolean(GEMINI_API_KEY),
-      openai: Boolean(OPENAI_API_KEY),
-      deepseek: Boolean(DEEPSEEK_API_KEY),
-      groq: Boolean(GROQ_API_KEY),
-      mistral: Boolean(MISTRAL_API_KEY)
+      gemini: Boolean(GEMINI_API_KEY)
     },
     features: [
       'session-queue', 'action-validation',
-      'roblox-create-edit-inspect', 'mega-specialist-models', 'mega-director-orchestration', 'self-hosted-inference', 'gemini-chat', 'openai-responses',
-      'deepseek-responses', 'groq-chat-completions', 'mistral-chat-completions',
-      'daily-token-quota', 'provider-availability', 'robust-json-extraction'
+      'roblox-create-edit-inspect', 'mega-specialist-models',
+      'mega-director-orchestration', 'gemini-only-inference',
+      'daily-token-quota', 'robust-json-extraction'
     ]
   });
 });
@@ -1393,14 +1388,9 @@ app.get('/health', (_req, res) => {
     ok: true,
     uptime: Math.floor(process.uptime()),
     activeSessions: sessions.size,
-    aiConfigured: Boolean(megaStatus.configured || GEMINI_API_KEY || OPENAI_API_KEY || DEEPSEEK_API_KEY || GROQ_API_KEY || MISTRAL_API_KEY),
+    aiConfigured: Boolean(megaStatus.configured || GEMINI_API_KEY),
     providers: {
-      mega: megaStatus.configured,
-      gemini: Boolean(GEMINI_API_KEY),
-      openai: Boolean(OPENAI_API_KEY),
-      deepseek: Boolean(DEEPSEEK_API_KEY),
-      groq: Boolean(GROQ_API_KEY),
-      mistral: Boolean(MISTRAL_API_KEY)
+      gemini: Boolean(GEMINI_API_KEY)
     }
   });
 });
