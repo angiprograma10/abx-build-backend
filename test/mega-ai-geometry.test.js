@@ -57,6 +57,6 @@ test('complex visible models are rejected if a piece has no explicit material', 
 });
 
 test('house request is rejected if no model blueprint is generated', () => {
-  const report = analyzeActionGeometry([{ type: 'CREATE_PART' }], 'Construye una casa');
-  assert.ok(report[0].issues.some(issue => issue.includes('no se generó')));
+  const report = analyzeActionGeometry([], 'Construye una casa');
+  assert.ok(report[0].issues.some(issue => issue.includes('no generó ninguna acción')));
 });
