@@ -1167,8 +1167,8 @@ function analyzeActionGeometry(actions, message) {
     } : null;
     if (parts.length < (houseIntent ? 45 : 8)) issues.push(houseIntent ? 'La casa tiene menos de 45 piezas arquitectónicas; falta desarrollo real.' : 'Muy pocas piezas para la complejidad solicitada.');
     if (points.length < Math.min(parts.length, houseIntent ? 14 : 8)) issues.push('Muchas piezas no tienen coordenadas XYZ válidas.');
-    if (metrics.distinctX < 3 || metrics.extentSpanX < 6) issues.push('La composición casi no ocupa el eje X.');
-    if (metrics.distinctZ < 3 || metrics.extentSpanZ < 6) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
+    if (!animalIntent && (metrics.distinctX < 3 || metrics.extentSpanX < 6)) issues.push('La composición casi no ocupa el eje X.');
+    if (!animalIntent && (metrics.distinctZ < 3 || metrics.extentSpanZ < 6)) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
     if (houseIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 5)) issues.push('La vivienda no muestra suficientes niveles de altura para suelo, paredes y techo.');
     if (houseIntent && metrics.distinctColors < 3) issues.push('La vivienda no tiene una paleta arquitectónica de al menos tres colores.');
     if (houseIntent && metrics.distinctMaterials < 3) issues.push('La vivienda no diferencia materiales arquitectónicos.');
