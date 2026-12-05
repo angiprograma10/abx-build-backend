@@ -1023,11 +1023,11 @@ function isComplexGeometryRequest(message) {
 
   // Strict whole-model geometry checks apply to new builds, not edits to an
   // existing building (e.g. recolor a house, add a window, repair a roof).
-  const creationIntent = /\b(crea|crear|construye|construir|construccion|construccion|haz|hacer|hazme|modela|modelar|disena|disenar|genera|generar|levanta|armar|arma|build|create|make|design|generate)\b/.test(text) ||
-    /\b(quiero|necesito|dame)\b/.test(text) ||
-    /\b(un|una|el|la|mi)\s+(casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
+  const explicitCreation = /\b(crea|crear|construye|construir|construccion|haz|hacer|hazme|modela|modelar|disena|disenar|genera|generar|levanta|armar|arma|build|create|make|design|generate)\b/.test(text);
   const editIntent = /\b(cambia|cambiar|modifica|modificar|corrige|corregir|repara|reparar|anade|agrega|agregar|elimina|eliminar|quita|quitar|mueve|mover|pinta|pintar|colorea|colorear|actualiza|actualizar|reemplaza|reemplazar|fix|change|update|recolor|add|remove)\b/.test(text);
-  return creationIntent && !editIntent;
+  const requestedObject = /\b(quiero|necesito|dame)\b/.test(text) ||
+    /\b(un|una|el|la|mi)\s+(casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
+  return explicitCreation || (requestedObject && !editIntent);
 }
 
 function analyzeActionGeometry(actions, message) {
