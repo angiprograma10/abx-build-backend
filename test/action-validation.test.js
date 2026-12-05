@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape } = require('../server');
+const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities } = require('../server');
 
 test('normalizes BrickColor names without changing their intended palette', () => {
   assert.equal(normalizeBrickColor('Dark Stone Grey'), 'dark stone grey');
@@ -75,4 +75,20 @@ test('SET_PROPERTIES normalizes typed BrickColor and Enum payloads too', () => {
     { name: 'Color', value: 'pastel light blue', kind: 'BrickColor' },
     { name: 'Material', value: { enum: 'Material', name: 'WoodPlanks' }, kind: 'Enum' }
   ]);
+});
+
+test('identifiers and paths reject overlong values instead of accepting truncated prefixes', () => {
+  assert.equal(validCode('12345'), '12345');
+  assert.equal(validCode('123456'), '');
+  assert.equal(validCode(' 12345 '), '12345');
+  assert.equal(validClientId('a'.repeat(80)), 'a'.repeat(80));
+  assert.equal(validClientId('a'.repeat(81)), '');
+  assert.equal(validPluginVersion('v10.4.0'), '10.4.0');
+  assert.equal(validPluginVersion('1.2.3'.padEnd(41, 'x')), '');
+  assert.equal(validPath('Workspace.Model.Part'), 'Workspace.Model.Part');
+  assert.equal(validPath('Workspace.' + 'A'.repeat(300)), '');
+});
+
+test('plugin capability names are validated without truncation', () => {
+  assert.deepEqual(validPluginCapabilities(['create_part', 'CREATE_PART', 'BAD CAPABILITY', 'X'.repeat(81)]), ['CREATE_PART']);
 });
