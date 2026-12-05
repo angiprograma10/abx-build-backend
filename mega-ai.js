@@ -1065,7 +1065,7 @@ function analyzeActionGeometry(actions, message) {
     const namedParts = parts.map(part => String(part && part.name || '').toLowerCase());
     const roleCount = pattern => namedParts.filter(name => pattern.test(name)).length;
     const windowGroups = new Set(namedParts.map(name => {
-      const match = name.match(/(?:window|ventana)[_-]?(\\d+)/i);
+      const match = name.match(/(?:window|ventana)[_-]?(\d+)/i);
       return match ? match[1] : '';
     }).filter(Boolean));
     const houseRoles = houseIntent ? {
