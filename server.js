@@ -1295,7 +1295,7 @@ function validPluginVersion(value) {
 function validPluginCapabilities(value) {
   if (!Array.isArray(value)) return [];
   return [...new Set(value
-    .slice(0, 120)
+    .slice(0, 200)
     .filter(item => typeof item === 'string')
     .map(item => cleanText(item, 80).toUpperCase())
     .filter(item => /^[A-Z][A-Z0-9_]{1,79}$/.test(item)))];
@@ -1435,6 +1435,33 @@ app.post('/register', rateLimit(20), (req, res) => {
 
   sessions.set(code, makeSession());
   res.json({ ok: true, code });
+});
+
+app.post('/plugin/hello', rateLimit(30), (req, res) => {
+  const code = validCode(req.body?.code);
+  const session = code ? getSession(code) : null;
+  if (!session) {
+    return res.status(404).json({ ok: false, error: 'Sesión de plugin no encontrada.' });
+  }
+  const pluginVersion = validPluginVersion(req.body?.pluginVersion);
+  if (!pluginVersion) {
+    return res.status(400).json({ ok: false, error: 'Versión de plugin inválida.' });
+  }
+  if (!Array.isArray(req.body?.capabilities)) {
+    return res.status(400).json({ ok: false, error: 'Lista de capacidades inválida.' });
+  }
+  session.plugin = {
+    version: pluginVersion,
+    capabilities: validPluginCapabilities(req.body.capabilities),
+    reportedAt: new Date().toISOString()
+  };
+  return res.json({
+    ok: true,
+    protocolVersion: 1,
+    pluginVersion,
+    capabilitiesReceived: session.plugin.capabilities.length,
+    note: 'Capacidades declaradas por el plugin; no equivalen a pruebas de ejecución en Studio.'
+  });
 });
 
 app.get('/mega/status', rateLimit(30), (_req, res) => {
