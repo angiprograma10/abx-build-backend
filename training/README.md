@@ -13,7 +13,7 @@ La documentación vigente de Google indica que el ajuste supervisado de Gemini s
 1. Crear ejemplos originales y revisados por especialista.
 2. Validar que cada respuesta cumpla el contrato de MEGA: JSON con `reply` y `actions`.
 3. Convertir el formato interno de MEGA al formato JSONL de Gemini.
-4. Guardar y versionar los datos en un Dataset privado de Hugging Face.
+4. Guardar y versionar los datos en un Dataset privado de Hugging Face, incluyendo el registro de especialistas en `agents/`.
 5. Cuando exista suficiente material y se autorice el coste, transferir el JSONL a Google Cloud Storage y evaluar un ajuste supervisado de Gemini.
 6. Comparar el modelo ajustado con Gemini base usando pruebas reservadas. No reemplazar el modelo de producción sin demostrar mejoras.
 
@@ -21,7 +21,8 @@ La documentación vigente de Google indica que el ajuste supervisado de Gemini s
 
 - `mega-build-pilot.jsonl`: tres ejemplos originales de construcción; sirven para probar el formato, no para entrenar un modelo útil.
 - `prepare_gemini_dataset.py`: convierte los ejemplos al formato JSONL de ajuste de Gemini.
-- `publish_hf_dataset.py`: sube los archivos exportados a un Dataset de Hugging Face; privado por defecto.
+- `publish_hf_dataset.py`: sube los archivos exportados y la carpeta `agents/` al Dataset privado de Hugging Face.
+- `export_agents.js`: genera el registro versionado de MEGA CHAT, DIRECTOR, BUILD, SCRIPTING, UI, VFX, GAMEPLAY y QA a partir del registro real del backend.
 - `huggingface/README.md`: instrucciones del espacio de datasets.
 - `dataset.schema.json`: esquema interno de los ejemplos MEGA.
 
@@ -53,3 +54,7 @@ Para un experimento serio, Google recomienda comenzar con al menos 100 ejemplos 
 ## Importante
 
 La preparación y el almacenamiento de datasets pueden hacerse sin GPU local. El script de conversión usa la CPU solo durante unos segundos para procesar texto; no entrena ningún modelo. El ajuste real de Gemini no ocurre en Hugging Face y no es un servicio gratuito garantizado.
+
+## Publicar desde GitHub sin usar tu PC
+
+Abre GitHub Actions y ejecuta manualmente **Publish MEGA dataset to Hugging Face**. El flujo exporta las definiciones actuales de `agents/` y las publica en `Angiblox/mega-gemini-data/agents/`, además de subir los JSONL a `data/`. Requiere que el secreto `HF_TOKEN` ya esté configurado; no pegues el token en el código ni en el chat.
