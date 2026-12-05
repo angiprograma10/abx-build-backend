@@ -416,22 +416,19 @@ function getMegaBaseModel() {
   return process.env.MEGA_BASE_MODEL || 'mega-base';
 }
 
+// MEGA is Gemini-only: never route requests to a self-hosted or third-party model endpoint.
 function getMegaEndpoint() {
-  const raw = String(process.env.MEGA_INFERENCE_URL || '').trim().replace(/\/+$/, '');
-  if (!raw) return '';
-  if (/\/v1\/chat\/completions$/i.test(raw)) return raw;
-  if (/\/v1$/i.test(raw)) return raw + '/chat/completions';
-  return raw + '/v1/chat/completions';
+  return '';
 }
 
 function getRoleModel(modelId) {
   const role = MEGA_ROLES[modelId];
-  if (!role) return getMegaBaseModel();
-  return process.env[role.env] || getMegaBaseModel();
+  if (!role) return process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  return process.env[role.env] || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 }
 
 function isExternalFallbackAllowed() {
-  return String(process.env.MEGA_ALLOW_EXTERNAL_FALLBACK || '').toLowerCase() === 'true';
+  return Boolean(process.env.GEMINI_API_KEY);
 }
 
 function getMegaCatalog() {
@@ -455,7 +452,7 @@ function getMegaStatus() {
   return {
     configured: endpointConfigured || bootstrapConfigured,
     endpointConfigured,
-    runtimeMode: endpointConfigured ? 'self-hosted' : bootstrapConfigured ? 'temporary-bootstrap' : 'unavailable',
+    runtimeMode: bootstrapConfigured ? 'gemini-api' : 'unavailable',
     baseModel: getMegaBaseModel(),
     models: getMegaCatalog().map(({ id, name, note, available, plan, priceLabel, requiresPaidPlan }) => ({
       id, name, note, available, plan, priceLabel, requiresPaidPlan
