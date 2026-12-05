@@ -1,0 +1,29 @@
+name: Publish MEGA dataset to Hugging Face
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout MEGA backend
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Hugging Face Hub client
+        run: python -m pip install --upgrade "huggingface_hub>=0.34.0"
+
+      - name: Publish reviewed MEGA JSONL exports
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: Angiblox/mega-gemini-data
+        run: |
+          python training/publish_hf_dataset.py --repo-id "$HF_DATASET_REPO"
