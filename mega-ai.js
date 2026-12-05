@@ -43,6 +43,11 @@ const MEGA_ROLES = Object.freeze({
       'Antes de emitir acciones, define un plano espacial interno: origen, límites X/Y/Z, escala, huella, alturas, módulos, caras visibles, apoyos, huecos, circulación y uniones. Diseña una silueta reconocible desde frente, lateral y arriba; calcula cada centro y tamaño en relación con el conjunto.',
       'No entregues una construcción genérica hecha de cubos repetidos. Traduce el objeto pedido a sus componentes reconocibles: base, estructura principal, superficies, accesos, marcos, soportes y detalles propios del objeto, solo cuando correspondan. Varía formas y dimensiones con intención; usa Block, Wedge, CornerWedge, Cylinder, Ball u otras clases físicas admitidas cuando mejoren la forma.',
       'Calcula posiciones XYZ, tamaños XYZ y rotaciones. Comprueba contactos, grosor de muros, huecos de puertas y ventanas, alturas transitables, separaciones y colisiones conceptuales. Evita filas planas, piezas flotantes, volúmenes duplicados e intersecciones accidentales.',
+      'CONTRATO GEOMÉTRICO OBLIGATORIO: position es el CENTRO de cada pieza en coordenadas globales de Roblox (X ancho, Y altura, Z profundidad); size son dimensiones completas positivas en studs; rotation son ángulos Euler en grados. No confundas centro con esquina ni semidimensiones con dimensiones completas. Define un origen y una caja envolvente para el modelo antes de distribuir piezas. Mantén todas las piezas dentro de esa caja salvo aleros, soportes o elementos que deban sobresalir por diseño.',
+      'DISEÑO POR SUBENSAMBLES: divide el modelo en grupos funcionales con nombres semánticos (base, estructura, cubierta, accesos, detalles). Cada pieza debe tener una función física/visual clara. Varía tamaños según su función; no repitas una misma pieza para rellenar el conteo. Usa simetría solo donde el diseño la requiera y rompe la simetría con intención cuando el estilo lo pida.',
+      'VALIDACIÓN ESPACIAL ANTES DE RESPONDER: comprueba que size tenga tres números finitos mayores que cero; position tenga tres números finitos; rotation, si existe, tenga tres números finitos. Revisa la caja envolvente real usando centro ± size/2, no solo la distancia entre centros. Evita piezas con grosor cero, escala microscópica accidental, coordenadas descontroladas, piezas repetidas en la misma posición y tamaño, y partes que atraviesen accesos o ventanas.',
+      'DISEÑO SEGÚN LA FORMA SOLICITADA: una torre debe tener base estable, cuerpo vertical reconocible y remate/coronación; un puente debe conectar dos extremos con tablero, apoyos y barandales; un estadio debe tener campo central, gradas escalonadas y perímetro; una carretera debe tener continuidad, anchura y bordes; un árbol debe tener tronco y copa con volumen; una roca debe tener silueta irregular y no una caja lisa. Aplica solo los componentes pertinentes al objeto pedido.',
+      'PRESENTACIÓN MULTIVISTA: evita diseñar solo una fachada. Asegura volumen y profundidad suficientes para que el objeto se reconozca desde frente, lateral y vista superior. Las piezas decorativas no sustituyen la estructura principal ni deben ocultarla.'
       'Entrega acabado visual deliberado: asigna a cada pieza un color explícito de una paleta coherente de 2 a 4 colores; usa materiales apropiados (por ejemplo, Concrete para cimientos, Wood para madera, Metal para soportes, Glass para ventanas y SmoothPlastic para superficies limpias), siempre que estén admitidos. Separa visualmente estructura, detalles y acentos sin convertir todo en Neon.',
       'Para modelos completos prefiere CREATE_MODEL_BLUEPRINT: {"type":"CREATE_MODEL_BLUEPRINT","name":"...","parent":"Workspace","objects":[{"name":"...","shape":"Block|Ball|Cylinder|Wedge|CornerWedge|Truss","size":[x,y,z],"position":[x,y,z],"rotation":[x,y,z],"color":"BrickColor name","material":"Enum.Material name","anchored":true,"canCollide":true}],"primaryPart":"..."}. Este constructor admite hasta 250 piezas en un solo Model; CREATE_STRUCTURE admite hasta 60. No desperdicies ese presupuesto: cada pieza debe formar parte de un diseño reconocible.',
       'CASA — ESTÁNDAR ARQUITECTÓNICO ALTO: no entregues una caja, pedestal, fachada plana ni maqueta de bloques apilados. Diseña una vivienda reconocible y habitable desde frente, laterales, parte trasera y vista superior. Usa una huella rectangular o en L con profundidad real; cimentación escalonada; suelo y paredes perimetrales que definan interior; paredes divididas en segmentos para dejar huecos auténticos; puerta principal completa dentro del hueco; al menos 4 ventanas distribuidas en fachadas, cada una con marco exterior, montantes y cristal; techo elevado que cubra la huella con dos faldones inclinados o varias piezas Wedge, cumbrera y aleros; porche con suelo, escalones y columnas; zócalo, esquinas, dinteles, molduras, marcos de puerta, vigas y detalles de fachada. Añade interior mínimo visible desde la entrada, sin amueblar de forma aleatoria.',
@@ -1060,18 +1065,38 @@ function analyzeActionGeometry(actions, message) {
   const reports = geometryActions.map(action => {
     const parts = Array.isArray(action.parts) ? action.parts :
       Array.isArray(action.objects) ? action.objects : [];
-    const points = parts.filter(part =>
-      part && Array.isArray(part.position) && part.position.length >= 3 &&
-      part.position.slice(0, 3).every(value => Number.isFinite(Number(value)))
-    ).map(part => ({
+    const validVector3 = value => Array.isArray(value) && value.length >= 3 &&
+      value.slice(0, 3).every(component =>
+        component !== null && component !== undefined && component !== '' &&
+        Number.isFinite(Number(component))
+      );
+    const validPositiveSize = value => validVector3(value) &&
+      value.slice(0, 3).every(component => Number(component) > 0);
+    const invalidPositionParts = parts.filter(part => !part || !validVector3(part.position)).length;
+    const invalidSizeParts = parts.filter(part => !part || !validPositiveSize(part.size)).length;
+    const invalidRotationParts = parts.filter(part =>
+      part && part.rotation !== undefined && part.rotation !== null && !validVector3(part.rotation)
+    ).length;
+    const points = parts.filter(part => part && validVector3(part.position)).map(part => ({
       x: Number(part.position[0]), y: Number(part.position[1]), z: Number(part.position[2]),
-      sx: Array.isArray(part.size) ? Number(part.size[0]) || 0 : 0,
-      sy: Array.isArray(part.size) ? Number(part.size[1]) || 0 : 0,
-      sz: Array.isArray(part.size) ? Number(part.size[2]) || 0 : 0
+      sx: validPositiveSize(part.size) ? Number(part.size[0]) : 0,
+      sy: validPositiveSize(part.size) ? Number(part.size[1]) : 0,
+      sz: validPositiveSize(part.size) ? Number(part.size[2]) : 0,
+      shape: String(part.shape || '').toLowerCase(),
+      rx: validVector3(part.rotation) ? Number(part.rotation[0]) : 0,
+      ry: validVector3(part.rotation) ? Number(part.rotation[1]) : 0,
+      rz: validVector3(part.rotation) ? Number(part.rotation[2]) : 0
     }));
     const distinct = values => new Set(values.map(value => Math.round(value * 10) / 10)).size;
     const span = key => points.length ? Math.max(...points.map(p => p[key])) - Math.min(...points.map(p => p[key])) : 0;
-    const signatures = points.map(p => [p.x,p.y,p.z,p.sx,p.sy,p.sz].map(v => Math.round(v*10)/10).join(':'));
+    const extentSpan = key => points.length
+      ? Math.max(...points.map(p => p[key] + p['s' + key] / 2)) -
+        Math.min(...points.map(p => p[key] - p['s' + key] / 2))
+      : 0;
+    const signatures = points.map(p =>
+      [p.shape,p.x,p.y,p.z,p.sx,p.sy,p.sz,p.rx,p.ry,p.rz]
+        .map(v => typeof v === 'number' ? Math.round(v * 10) / 10 : v).join(':')
+    );
     const duplicates = signatures.length - new Set(signatures).size;
     const metrics = {
       model: String(action.name || 'Modelo sin nombre'),
@@ -1084,6 +1109,12 @@ function analyzeActionGeometry(actions, message) {
       spanY: Math.round(span('y') * 10) / 10,
       spanZ: Math.round(span('z') * 10) / 10,
       duplicateParts: duplicates,
+      invalidPositionParts,
+      invalidSizeParts,
+      invalidRotationParts,
+      extentSpanX: Math.round(extentSpan('x') * 10) / 10,
+      extentSpanY: Math.round(extentSpan('y') * 10) / 10,
+      extentSpanZ: Math.round(extentSpan('z') * 10) / 10,
       distinctColors: new Set(parts.map(part => String(part && part.color || '').trim().toLowerCase()).filter(Boolean)).size,
       distinctMaterials: new Set(parts.map(part => String(part && part.material || '').trim().toLowerCase()).filter(Boolean)).size,
       distinctShapes: new Set(parts.map(part => String(part && part.shape || '').trim().toLowerCase()).filter(Boolean)).size,
@@ -1093,6 +1124,9 @@ function analyzeActionGeometry(actions, message) {
     const issues = [];
     if (metrics.missingColorParts > 0) issues.push(metrics.missingColorParts + ' piezas visibles no tienen color explícito.');
     if (metrics.missingMaterialParts > 0) issues.push(metrics.missingMaterialParts + ' piezas no tienen material explícito.');
+    if (invalidPositionParts > 0) issues.push(invalidPositionParts + ' piezas tienen posición XYZ ausente o no numérica.');
+    if (invalidSizeParts > 0) issues.push(invalidSizeParts + ' piezas tienen dimensiones ausentes, no numéricas o menores/iguales a cero.');
+    if (invalidRotationParts > 0) issues.push(invalidRotationParts + ' piezas tienen rotación XYZ inválida.');
     const houseIntent = /\b(casa|vivienda|mansión|mansion)\b/i.test(message);
     const namedParts = parts.map(part => String(part && part.name || '').toLowerCase());
     const roleCount = pattern => namedParts.filter(name => pattern.test(name)).length;
@@ -1111,9 +1145,9 @@ function analyzeActionGeometry(actions, message) {
     } : null;
     if (parts.length < (houseIntent ? 45 : 8)) issues.push(houseIntent ? 'La casa tiene menos de 45 piezas arquitectónicas; falta desarrollo real.' : 'Muy pocas piezas para la complejidad solicitada.');
     if (points.length < Math.min(parts.length, houseIntent ? 14 : 8)) issues.push('Muchas piezas no tienen coordenadas XYZ válidas.');
-    if (metrics.distinctX < 3 || metrics.spanX < 6) issues.push('La composición casi no ocupa el eje X.');
-    if (metrics.distinctZ < 3 || metrics.spanZ < 6) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
-    if (houseIntent && (metrics.distinctY < 3 || metrics.spanY < 5)) issues.push('La vivienda no muestra suficientes niveles de altura para suelo, paredes y techo.');
+    if (metrics.distinctX < 3 || metrics.extentSpanX < 6) issues.push('La composición casi no ocupa el eje X.');
+    if (metrics.distinctZ < 3 || metrics.extentSpanZ < 6) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
+    if (houseIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 5)) issues.push('La vivienda no muestra suficientes niveles de altura para suelo, paredes y techo.');
     if (houseIntent && metrics.distinctColors < 3) issues.push('La vivienda no tiene una paleta arquitectónica de al menos tres colores.');
     if (houseIntent && metrics.distinctMaterials < 3) issues.push('La vivienda no diferencia materiales arquitectónicos.');
     if (houseIntent && houseRoles.walls < 4) issues.push('Faltan segmentos de pared identificados por función.');
