@@ -781,7 +781,7 @@ test('retries geometry repair internally until the house passes validation', asy
     name: 'Casa Moderna',
     parent: 'Workspace',
     objects: [
-      {name:'Floor',shape:'Block',size:[30,1,24],position:[0,0,0],color:'Dark stone grey',material:'Concrete'},
+      {name:'Foundation_Floor',shape:'Block',size:[30,1,24],position:[0,0,0],color:'Dark stone grey',material:'Concrete'},
       {name:'FrontLeft',shape:'Block',size:[11,9,1],position:[-9,5,12],color:'White',material:'Concrete'},
       {name:'FrontRight',shape:'Block',size:[11,9,1],position:[9,5,12],color:'White',material:'Concrete'},
       {name:'BackWall',shape:'Block',size:[30,9,1],position:[0,5,-12],color:'White',material:'Concrete'},
