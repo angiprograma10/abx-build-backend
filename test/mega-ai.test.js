@@ -782,8 +782,8 @@ test('retries geometry repair internally until the house passes validation', asy
     parent: 'Workspace',
     objects: [
       {name:'Foundation_Floor',shape:'Block',size:[30,1,24],position:[0,0,0],color:'Dark stone grey',material:'Concrete'},
-      {name:'FrontLeft',shape:'Block',size:[11,9,1],position:[-9,5,12],color:'White',material:'Concrete'},
-      {name:'FrontRight',shape:'Block',size:[11,9,1],position:[9,5,12],color:'White',material:'Concrete'},
+      {name:'Wall_Front_Left',shape:'Block',size:[11,9,1],position:[-9,5,12],color:'White',material:'Concrete'},
+      {name:'Wall_Front_Right',shape:'Block',size:[11,9,1],position:[9,5,12],color:'White',material:'Concrete'},
       {name:'BackWall',shape:'Block',size:[30,9,1],position:[0,5,-12],color:'White',material:'Concrete'},
       {name:'LeftWall',shape:'Block',size:[1,9,24],position:[-15,5,0],color:'White',material:'Concrete'},
       {name:'RightWall',shape:'Block',size:[1,9,24],position:[15,5,0],color:'White',material:'Concrete'},
@@ -797,7 +797,7 @@ test('retries geometry repair internally until the house passes validation', asy
       {name:'Trim1',shape:'Block',size:[30,0.5,0.5],position:[0,9.7,12],color:'Black',material:'Wood'},
       {name:'Window3_Glass',shape:'Block',size:[4,4,0.4],position:[-10,6,-12.6],color:'Pastel light blue',material:'Glass'},
       {name:'Window4_Glass',shape:'Block',size:[4,4,0.4],position:[10,6,-12.6],color:'Pastel light blue',material:'Glass'},
-      ...Array.from({length:19}, (_,i) => ({
+      ...Array.from({length:29}, (_,i) => ({
         name:'WallDetail_'+i,shape:'Block',size:[0.6,0.6,0.6],
         position:[-12+(i%7)*4,2+Math.floor(i/7)*3,-10+(i%3)*10],
         color:['Brown','White','Dark stone grey'][i%3],
