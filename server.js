@@ -8,7 +8,17 @@ const { buildOfflineResponse } = require('./mega-core');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 0));
+
+function resolveTrustProxyHops(value, isRender = false) {
+  if (value === undefined || String(value).trim() === '') return isRender ? 1 : 0;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 5
+    ? parsed
+    : (isRender ? 1 : 0);
+}
+
+const TRUST_PROXY_HOPS = resolveTrustProxyHops(process.env.TRUST_PROXY_HOPS, Boolean(process.env.RENDER));
+app.set('trust proxy', TRUST_PROXY_HOPS);
 
 const PORT = Number(process.env.PORT || 3000);
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
@@ -3114,5 +3124,6 @@ module.exports = {
   validClientId,
   validCode,
   validPluginVersion,
-  validPluginCapabilities
+  validPluginCapabilities,
+  resolveTrustProxyHops
 };
