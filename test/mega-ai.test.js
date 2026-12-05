@@ -661,7 +661,7 @@ test('repairs malformed and incomplete model output before returning MEGA action
 });
 
 
-test('uses the fast lane for long single-domain build requests without an extra QA round trip', async () => {
+test('uses the fast lane for long single-domain builds and adds one focused QA round trip', async () => {
   const oldUrl = process.env.MEGA_INFERENCE_URL;
   const oldKey = process.env.GEMINI_API_KEY;
   const oldModel = process.env.MEGA_BOOTSTRAP_MODEL;
@@ -673,7 +673,8 @@ test('uses the fast lane for long single-domain build requests without an extra 
   global.fetch = async (_url, options) => {
     calls++;
     const body = JSON.parse(options.body);
-    assert.match(body.contents.at(-1).parts[0].text, /TAREA ASIGNADA A MEGA-BUILD/i);
+    if (calls === 1) assert.match(body.contents.at(-1).parts[0].text, /TAREA ASIGNADA A MEGA-BUILD/i);
+    if (calls === 2) assert.match(body.contents.at(-1).parts[0].text, /AUDITORÍA FINAL INTEGRAL/i);
     return {
       ok: true,
       status: 200,
@@ -694,7 +695,7 @@ test('uses the fast lane for long single-domain build requests without an extra 
       systemInstruction: 'Test',
       signal: undefined
     });
-    assert.equal(calls, 1, 'single-domain fast lane should avoid director and QA model calls');
+    assert.equal(calls, 2, 'single-domain BUILD should skip Director but receive one QA review');
     assert.equal(result.actions.length, 1);
     assert.equal(result.agentTrace[0].specialist, 'mega-build');
   } finally {
@@ -894,7 +895,8 @@ test('compacts oversized specialist output internally instead of asking the user
   const prompts = [];
   const responses = [
     {reply:'Preparé las piezas.',actions:oversized},
-    {reply:'Integré las piezas dentro del límite.',actions:compacted}
+    {reply:'Integré las piezas dentro del límite.',actions:compacted},
+    {reply:'Auditoría completada.',actions:compacted}
   ];
   global.fetch = async (_url, options) => {
     prompts.push(JSON.parse(options.body));
@@ -910,10 +912,11 @@ test('compacts oversized specialist output internally instead of asking the user
       systemInstruction:'Test',
       signal:undefined
     });
-    assert.equal(prompts.length,2);
+    assert.equal(prompts.length,3);
     assert.match(prompts[1].contents.at(-1).parts[0].text,/INTEGRACIÓN INTERNA OBLIGATORIA/);
+    assert.match(prompts[2].contents.at(-1).parts[0].text,/AUDITORÍA FINAL INTEGRAL/);
     assert.equal(result.actions.length,10);
-    assert.equal(result.reply,'Integré las piezas dentro del límite.');
+    assert.equal(result.reply,'Auditoría completada.');
   } finally {
     global.fetch = oldFetch;
     if (oldUrl === undefined) delete process.env.MEGA_INFERENCE_URL; else process.env.MEGA_INFERENCE_URL = oldUrl;
