@@ -1395,7 +1395,7 @@ async function generateMegaResponse({
         '\n\nBORRADOR ACTUAL DE ACCIONES:\n' + JSON.stringify(finalParsed),
         []),
       signal,
-      maxTokens: tier ? Math.max(tier.qaTokens, newGameCreation ? 3500 : 0) : 4800,
+      maxTokens: tier ? Math.max(tier.qaTokens, currentGeometryDefects ? 7000 : (newGameCreation ? 3500 : 2500)) : 4800,
       temperature: 0.08,
       tierId: tier ? tier.id : 'default'
     });
