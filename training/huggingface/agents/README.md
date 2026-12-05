@@ -1,6 +1,6 @@
 # MEGA specialist registry
 
-This folder contains the versioned role specifications used by MEGA's backend.
+This folder contains the versioned role specifications, complete specialist prompt instructions and shared quality rules used by MEGA's backend.
 
 ## Specialists
 - MEGA CHAT
