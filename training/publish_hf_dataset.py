@@ -48,7 +48,20 @@ def main() -> None:
             repo_type="dataset",
             commit_message=f"Add reviewed MEGA Gemini dataset: {file_path.name}",
         )
-        print(f"Uploaded {file_path.name}")
+        print(f"Uploaded data/{file_path.name}")
+
+    # Publish the specialist registry as a dedicated folder in the HF dataset.
+    # These are role specifications and runtime references, not trained weights.
+    agent_folder = Path("training/huggingface/agents")
+    if agent_folder.exists():
+        api.upload_folder(
+            folder_path=str(agent_folder),
+            path_in_repo="agents",
+            repo_id=args.repo_id,
+            repo_type="dataset",
+            commit_message="Publish MEGA specialist registry",
+        )
+        print("Uploaded agents/ specialist registry")
 
     print(f"Dataset repository updated: https://huggingface.co/datasets/{args.repo_id}")
     print("Hugging Face stores the dataset; it has not trained or tuned Gemini.")
