@@ -6,6 +6,7 @@ const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePar
 
 test('normalizes BrickColor names without changing their intended palette', () => {
   assert.equal(normalizeBrickColor('Dark Stone Grey'), 'dark stone grey');
+  assert.equal(normalizeBrickColor('dark_stone_grey'), 'dark stone grey');
   assert.equal(normalizeBrickColor('PASTEL LIGHT BLUE'), 'pastel light blue');
   assert.equal(normalizeBrickColor('really black'), 'really black');
   assert.equal(normalizeBrickColor('not a Roblox color'), '');
