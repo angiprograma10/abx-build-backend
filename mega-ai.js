@@ -1021,8 +1021,11 @@ function isComplexGeometryRequest(message) {
 }
 
 function analyzeActionGeometry(actions, message) {
-  if (!Array.isArray(actions) || actions.length === 0 || !isComplexGeometryRequest(message)) return [];
-  const geometryActions = (Array.isArray(actions) ? actions : []).filter(action =>
+  if (!isComplexGeometryRequest(message)) return [];
+  if (!Array.isArray(actions) || actions.length === 0) {
+    return [{ model: 'Sin modelo 3D', partCount: 0, issues: ['La petición requiere una construcción 3D reconocible, pero MEGA no generó ninguna acción de construcción.'] }];
+  }
+  const geometryActions = actions.filter(action =>
     action && ['CREATE_STRUCTURE', 'CREATE_MODEL_BLUEPRINT'].includes(action.type)
   );
   const reports = geometryActions.map(action => {
