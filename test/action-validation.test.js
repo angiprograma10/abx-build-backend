@@ -60,3 +60,19 @@ test('SET_PROPERTIES canonicalizes color and material enum values', () => {
     { name: 'Material', value: { enum: 'Material', name: 'WoodPlanks' }, kind: 'Enum' }
   ]);
 });
+
+test('SET_PROPERTIES normalizes typed BrickColor and Enum payloads too', () => {
+  const action = validateAction({
+    type: 'SET_PROPERTIES',
+    path: 'Workspace.Part',
+    properties: {
+      Color: { value: 'PASTEL LIGHT BLUE', kind: 'BrickColor' },
+      Material: { value: { enum: 'Material', name: 'wood planks' }, kind: 'Enum' }
+    }
+  });
+  assert.ok(action);
+  assert.deepEqual(action.properties, [
+    { name: 'Color', value: 'pastel light blue', kind: 'BrickColor' },
+    { name: 'Material', value: { enum: 'Material', name: 'WoodPlanks' }, kind: 'Enum' }
+  ]);
+});
