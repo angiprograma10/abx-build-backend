@@ -1456,6 +1456,11 @@ async function generateMegaResponse({
 module.exports = {
   MEGA_ROLES,
   MEGA_TIERS,
+  MEGA_INTENT_AND_VISUAL_RULES,
+  MEGA_PLUGIN_ACTION_GUIDE,
+  MEGA_CHANGE_MODE_RULES,
+  MEGA_DEVELOPER_PERSONA,
+  QA_INSTRUCTIONS,
   listAgents,
   isMegaModel,
   isPaidMegaTier,
