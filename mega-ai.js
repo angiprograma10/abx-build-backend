@@ -1054,21 +1054,30 @@ function analyzeActionGeometry(actions, message) {
       duplicateParts: duplicates,
       distinctColors: new Set(parts.map(part => String(part && part.color || '').trim().toLowerCase()).filter(Boolean)).size,
       distinctMaterials: new Set(parts.map(part => String(part && part.material || '').trim().toLowerCase()).filter(Boolean)).size,
-      distinctShapes: new Set(parts.map(part => String(part && part.shape || '').trim().toLowerCase()).filter(Boolean)).size
+      distinctShapes: new Set(parts.map(part => String(part && part.shape || '').trim().toLowerCase()).filter(Boolean)).size,
+      missingColorParts: parts.filter(part => !String(part && part.color || '').trim()).length,
+      missingMaterialParts: parts.filter(part => !String(part && part.material || '').trim()).length
     };
     const issues = [];
+    if (metrics.missingColorParts > 0) issues.push(metrics.missingColorParts + ' piezas visibles no tienen color explícito.');
+    if (metrics.missingMaterialParts > 0) issues.push(metrics.missingMaterialParts + ' piezas no tienen material explícito.');
     const houseIntent = /\b(casa|vivienda|mansión|mansion)\b/i.test(message);
     const namedParts = parts.map(part => String(part && part.name || '').toLowerCase());
     const roleCount = pattern => namedParts.filter(name => pattern.test(name)).length;
+    const windowGroups = new Set(namedParts.map(name => {
+      const match = name.match(/(?:window|ventana)[_-]?(\\d+)/i);
+      return match ? match[1] : '';
+    }).filter(Boolean));
     const houseRoles = houseIntent ? {
       walls: roleCount(/wall|pared|muro|fachada/),
       roof: roleCount(/roof|tejado|techo|fald[oó]n|cumbrera/),
       windows: roleCount(/window|ventana|cristal/),
+      windowGroups: windowGroups.size,
       doors: roleCount(/door|puerta/),
       foundation: roleCount(/foundation|cimiento|base|z[oó]calo/),
       porch: roleCount(/porch|porche|column|columna|step|escal[oó]n/)
     } : null;
-    if (parts.length < (houseIntent ? 35 : 8)) issues.push('Muy pocas piezas para la complejidad solicitada.');
+    if (parts.length < (houseIntent ? 45 : 8)) issues.push(houseIntent ? 'La casa tiene menos de 45 piezas arquitectónicas; falta desarrollo real.' : 'Muy pocas piezas para la complejidad solicitada.');
     if (points.length < Math.min(parts.length, houseIntent ? 14 : 8)) issues.push('Muchas piezas no tienen coordenadas XYZ válidas.');
     if (metrics.distinctX < 3 || metrics.spanX < 6) issues.push('La composición casi no ocupa el eje X.');
     if (metrics.distinctZ < 3 || metrics.spanZ < 6) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
@@ -1077,7 +1086,7 @@ function analyzeActionGeometry(actions, message) {
     if (houseIntent && metrics.distinctMaterials < 3) issues.push('La vivienda no diferencia materiales arquitectónicos.');
     if (houseIntent && houseRoles.walls < 4) issues.push('Faltan segmentos de pared identificados por función.');
     if (houseIntent && houseRoles.roof < 2) issues.push('Falta un tejado compuesto por varios faldones o piezas.');
-    if (houseIntent && houseRoles.windows < 4) issues.push('Faltan cuatro componentes de ventana identificables.');
+    if (houseIntent && (houseRoles.windowGroups ? houseRoles.windowGroups < 4 : houseRoles.windows < 4)) issues.push('Faltan cuatro ventanas independientes con nombres de grupo Window_01 a Window_04.');
     if (houseIntent && houseRoles.doors < 1) issues.push('Falta una puerta principal identificable.');
     if (houseIntent && houseRoles.foundation < 1) issues.push('Falta una cimentación o base identificable.');
     if (houseIntent && houseRoles.porch < 2) issues.push('Faltan elementos de porche, columnas o escalones.');
@@ -1253,7 +1262,11 @@ async function generateMegaResponse({
         roleId: task.specialist,
         messages: specialistMessages(task.specialist, tierSystemInstruction, message, context, normalizedHistory),
         signal,
-        maxTokens: tier ? tier.specialistTokens : 5000,
+        // Detailed buildings need a larger completion budget: a full blueprint
+        // is a single JSON action containing dozens of individually specified parts.
+        maxTokens: isComplexGeometryRequest(message)
+          ? Math.max(tier ? tier.specialistTokens : 5000, 10000)
+          : (tier ? tier.specialistTokens : 5000),
         temperature: 0.12,
         tierId: tier ? tier.id : 'default'
       });
