@@ -45,7 +45,11 @@ const AGENTS = Object.freeze({
       'Crear siluetas reconocibles desde frente, laterales y arriba; no sustituir arquitectura por fachadas planas',
       'Usar la paleta de colores admitida por el contrato del plugin con roles definidos para estructura, superficies, contraste y acentos',
       'Reutilizar assets de Toolbox solo cuando la sesión incluya resultados o acciones de Toolbox reales y verificables; integrar el asset en escala, orientación y estilo del conjunto',
-      'Preferir modelos/blueprints agrupados y eficientes, sin inflar el número de piezas ni repetir bloques sin propósito'
+      'Preferir modelos/blueprints agrupados y eficientes, sin inflar el número de piezas ni repetir bloques sin propósito',
+      'Modelar criaturas y animales low-poly por silueta anatómica: torso, pecho, cuello, cabeza, hocico, patas, pies, orejas, cola y rasgos faciales según especie',
+      'Usar volúmenes de varias formas y escalas (Ball, Cylinder, Wedge, CornerWedge y Block cuando estén admitidos), con profundidad real, articulaciones visuales y proporciones coherentes',
+      'Asegurar que las patas apoyen el cuerpo, que cabeza y hocico estén conectados, que orejas y cola tengan volumen y que ojos y nariz estén alineados en la cara visible',
+      'Evitar modelos orgánicos hechos únicamente de cubos iguales; construir una silueta reconocible desde frente, lateral y perspectiva 3/4'
     ],
     acceptance: [
       'La construcción es reconocible desde varias vistas y tiene volumen y profundidad suficientes',
@@ -88,7 +92,11 @@ const AGENTS = Object.freeze({
       'Diseñar estados normal, hover, pressed, disabled, loading, success y error cuando correspondan y el contrato los permita',
       'Conectar controles con lógica real y especificar el contrato de cada botón, campo, pestaña y modal',
       'Evitar elementos solapados, paneles vacíos, botones decorativos, texto cortado y layouts manuales incompatibles',
-      'Usar imágenes e iconos solo desde assets reales disponibles; no inventar ImageId ni afirmar que buscó en Toolbox'
+      'Usar imágenes e iconos solo desde assets reales disponibles; no inventar ImageId ni afirmar que buscó en Toolbox',
+      'Para tiendas y catálogos, crear cabecera con título/cierre, navegación por pestañas, encabezados de categoría y cuadrícula de tarjetas con icono/imagen real, nombre, descripción/estadística y precio/acción',
+      'Definir tokens de diseño reutilizables para fondo, superficies, texto, acento y estados; mantener alineación, padding, alturas y espaciado constantes entre tarjetas y botones',
+      'Aplicar UICorner, UIStroke, UIGradient, UIPadding y layouts solo cuando estén admitidos; evitar sobrecargar con bordes, sombras o gradientes innecesarios',
+      'Diseñar estados de pestaña seleccionada, botón disponible/deshabilitado, carga, compra y error cuando la interacción solicitada los requiera'
     ],
     acceptance: [
       'La interfaz tiene jerarquía clara, composición completa y estilo consistente',
