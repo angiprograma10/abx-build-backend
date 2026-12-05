@@ -858,7 +858,7 @@ test('MEGA specialist prompts use a concise natural Roblox developer voice and b
   try {
     await mega.generateMegaResponse({
       selectedModel:'mega-lite',
-      message:'Construye una casa moderna',
+      message:'Analiza una construcción medieval de madera y piedra',
       history:[],
       buildMode:'standard',
       systemInstruction:'Test',
