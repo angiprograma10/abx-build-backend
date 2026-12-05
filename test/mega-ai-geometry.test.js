@@ -64,6 +64,8 @@ test('house request is rejected if no model blueprint is generated', () => {
 test('strict geometry QA is not applied to incremental edits of an existing house', () => {
   assert.equal(isComplexGeometryRequest('Cambia el color de la casa'), false);
   assert.equal(isComplexGeometryRequest('Añade dos ventanas a la casa'), false);
+  assert.equal(isComplexGeometryRequest('Quiero que la casa tenga una piscina'), false);
+  assert.equal(isComplexGeometryRequest('Haz que la casa sea azul'), false);
 });
 
 test('strict geometry QA remains active for a complete house build with requested details', () => {
