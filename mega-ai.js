@@ -439,7 +439,8 @@ function isMegaModel(model) {
 }
 
 function getMegaBaseModel() {
-  return process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const configured = process.env.GEMINI_MODEL || '';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
 }
 
 // MEGA is Gemini-only: never route requests to a self-hosted or third-party model endpoint.
@@ -450,7 +451,8 @@ function getMegaEndpoint() {
 function getRoleModel(modelId) {
   const role = MEGA_ROLES[modelId];
   if (!role) return process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-  return process.env[role.env] || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const configured = process.env[role.env] || process.env.GEMINI_MODEL || '';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
 }
 
 function isExternalFallbackAllowed() {
@@ -664,49 +666,54 @@ function specialistMessages(roleId, sharedSystemInstruction, message, context, h
 
 
 const preferredBootstrapModels = new Map();
+const FREE_BOOTSTRAP_MODELS = Object.freeze([
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite'
+]);
+const FREE_BOOTSTRAP_MODEL_SET = new Set(FREE_BOOTSTRAP_MODELS);
+const isFreeBootstrapModel = value => FREE_BOOTSTRAP_MODEL_SET.has(String(value || '').trim());
 
 function getBootstrapModelCandidates(tierId) {
   const tierDefaults = {
     'mega-lite': {
       env: 'MEGA_LITE_MODEL',
-      models: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']
+      models: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash']
     },
     'mega-lite-2': {
       env: 'MEGA_LITE_2_MODEL',
-      models: ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
     },
     'mega-lite-3-5': {
       env: 'MEGA_LITE_3_5_MODEL',
-      models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
     },
     'mega-go': {
       env: 'MEGA_GO_MODEL',
-      models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
     },
     'mega-max': {
       env: 'MEGA_MAX_MODEL',
-      models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
     }
   };
   const profile = tierDefaults[tierId] || {
     env: 'MEGA_BOOTSTRAP_MODEL',
-    models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+    models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
   };
-  // Only Gemini model IDs are accepted, including values supplied through
-  // environment variables. This prevents a stale setting from routing MEGA
-  // toward a different model family.
-  const isGeminiModelId = value => /^gemini-[a-z0-9.-]+$/i.test(String(value || '').trim());
+  // MEGA's free tiers must never silently route to a model outside the
+  // explicitly reviewed free-model allowlist, even if Render has stale vars.
   const configuredPrimary = String(
     process.env[profile.env] ||
     process.env.MEGA_BOOTSTRAP_MODEL ||
     process.env.GEMINI_MODEL ||
     profile.models[0]
   ).trim();
-  const primary = isGeminiModelId(configuredPrimary) ? configuredPrimary : profile.models[0];
+  const primary = isFreeBootstrapModel(configuredPrimary) ? configuredPrimary : profile.models[0];
   const configuredFallbacks = String(process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS || '')
     .split(/[;,]/)
     .map(value => value.trim())
-    .filter(isGeminiModelId);
+    .filter(isFreeBootstrapModel);
   const fallbacks = configuredFallbacks.length ? configuredFallbacks : profile.models;
   const cacheKey = (tierId || 'default') + '|' + primary;
   const preferred = preferredBootstrapModels.get(cacheKey);
@@ -1435,6 +1442,7 @@ module.exports = {
   getMegaTier,
   getMegaCatalog,
   getMegaStatus,
+  getBootstrapModelCandidates,
   inferFastSpecialist,
   isNewGameCreationRequest,
   classifyChangeMode,
