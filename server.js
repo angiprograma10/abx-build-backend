@@ -1287,7 +1287,7 @@ function validCode(value) {
 
 function validPluginVersion(value) {
   const version = cleanText(value, 40);
-  return /^(?:v)?\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(version)
+  return /^(?:v)?\d{1,3}\.\d{1,3}\.\d{1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(version)
     ? version.replace(/^v/, '')
     : '';
 }
