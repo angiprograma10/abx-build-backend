@@ -15,7 +15,7 @@ from huggingface_hub import HfApi
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Upload MEGA training data to Hugging Face Hub.")
-    parser.add_argument("--repo-id", default=os.getenv("HF_DATASET_REPO", ""),
+    parser.add_argument("--repo-id", default=os.getenv("HF_DATASET_REPO", "Angiblox/mega-gemini-data"),
                         help="Dataset repo, e.g. account/mega-gemini-data")
     parser.add_argument("--input-dir", default="training/exports")
     parser.add_argument("--public", action="store_true",
