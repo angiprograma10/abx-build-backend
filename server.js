@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse } = require('./mega-ai');
+const { buildOfflineResponse } = require('./mega-core');
 
 const app = express();
 app.disable('x-powered-by');
@@ -1377,6 +1378,23 @@ function buildProjectMemoryContext(reports) {
     '\nUsa este registro para reutilizar sistemas y reparar solo lo que falló. El registro puede estar incompleto o desactualizado; no afirmes que refleja cambios manuales posteriores.';
 }
 
+function makeOfflineFallback(message, clientId) {
+  const result = buildOfflineResponse(message);
+  if (!result || !Array.isArray(result.actions) || result.actions.length !== 1) return null;
+  const action = validateAction(result.actions[0]);
+  if (!action) return null;
+  return {
+    ok: true,
+    reply: result.reply + ' Modo local limitado: esta función no necesitó conectarse al servicio de inferencia.',
+    action,
+    planCount: 1,
+    modelUsed: result.modelUsed,
+    providerUsed: 'mega-core-offline',
+    agents: result.agentTrace || [],
+    usage: usageFor(clientId),
+    degraded: true
+  };
+}
 function corsOriginAllowed(origin) {
   if (!origin) return true;
   const configured = (process.env.CORS_ORIGINS || '')
@@ -2435,10 +2453,15 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
   // Respect the selected provider: missing credentials are a clear configuration
   // error, rather than silently running a different provider than the user chose.
   if (selectedProvider === 'mega' && !getMegaStatus().configured) {
+    const offline = makeOfflineFallback(message, clientId);
+    if (offline) {
+      console.warn('[MEGA_CORE] serving supported request in offline mode');
+      return res.json(offline);
+    }
     return res.status(503).json({
       ok: false,
       code: 'MEGA_INFERENCE_NOT_CONFIGURED',
-      error: 'Los modelos MEGA están preparados, pero el motor de inferencia aún no está configurado. Conecta el servidor propio o configura el motor temporal interno en Render.'
+      error: 'MEGA no tiene inferencia disponible y esta petición todavía no tiene una receta local compatible.'
     });
   }
 
@@ -2862,6 +2885,13 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     });
   } catch (error) {
     if (error && typeof error.code === 'string' && error.code.startsWith('MEGA_')) {
+      if (selectedProvider === 'mega') {
+        const offline = makeOfflineFallback(message, clientId);
+        if (offline) {
+          console.warn('[MEGA_CORE] inference unavailable; using bounded offline recipe');
+          return res.json(offline);
+        }
+      }
       console.error('[MEGA_AI] request_failed', error.code,
         Array.isArray(error.failures) ? JSON.stringify(error.failures).slice(0, 500) : '');
       const publicErrors = {
@@ -2881,6 +2911,13 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         code: 'MEGA_TEMPORARILY_UNAVAILABLE',
         error: safeMessage
       });
+    }
+    if (selectedProvider === 'mega') {
+      const offline = makeOfflineFallback(message, clientId);
+      if (offline) {
+        console.warn('[MEGA_CORE] network failure; using bounded offline recipe');
+        return res.json(offline);
+      }
     }
     if (error.name === 'AbortError') {
       return res.status(504).json({
