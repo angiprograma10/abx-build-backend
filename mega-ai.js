@@ -1042,16 +1042,17 @@ function inferFastSpecialist(message) {
 
 function isComplexGeometryRequest(message) {
   const text = String(message || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const hasBuilding = /\b(casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
-  if (!hasBuilding) return false;
-
-  // Strict whole-model geometry checks apply to new builds, not edits to an
-  // existing building (e.g. recolor a house, add a window, repair a roof).
-  const explicitCreation = /\b(crea|crear|construye|construir|hacer|hazme|modela|modelar|disena|disenar|genera|generar|levanta|armar|arma|build|create|make|design|generate)\b/.test(text) ||
-    /\bhaz\s+(?:un|una|el|la)?\s*(?:casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
+  const building = /\b(casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
+  const creature = /\b(perro|perrita|cachorro|gato|gatito|animal|mascota|caballo|vaca|oveja|cerdo|zorro|lobo|oso|conejo|dragon|pajaro|ave|pez|tortuga|npc)\b/.test(text);
+  if (!building && !creature) return false;
+  const objectPattern = building
+    ? '(?:casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)'
+    : '(?:perro|perrita|cachorro|gato|gatito|animal|mascota|caballo|vaca|oveja|cerdo|zorro|lobo|oso|conejo|dragon|pajaro|ave|pez|tortuga|npc)';
+  const explicitCreation = /\b(crea|crear|construye|construir|hacer|hazme|modela|modelar|disena|disenar|genera|generar|levanta|armar|arma|build|create|make|design|generate|recrea|recrear)\b/.test(text) ||
+    new RegExp('\\bhaz\\s+(?:un|una|el|la)?\\s*' + objectPattern + '\\b').test(text);
   const editIntent = /\b(cambia|cambiar|modifica|modificar|corrige|corregir|repara|reparar|anade|agrega|agregar|incluye|incluir|tenga|tienen|sea|elimina|eliminar|quita|quitar|mueve|mover|pinta|pintar|colorea|colorear|actualiza|actualizar|reemplaza|reemplazar|fix|change|update|recolor|add|remove)\b/.test(text);
   const requestedObject = /\b(quiero|necesito|dame)\b/.test(text) ||
-    /^\s*(?:un|una)\s+(casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
+    new RegExp('^\\s*(?:un|una)\\s+' + objectPattern + '\\b').test(text);
   return explicitCreation || (requestedObject && !editIntent);
 }
 
@@ -1059,7 +1060,7 @@ function getConfiguredQaPasses({ fastSpecialist, newGameCreation, tier, isDirect
   // MEGA BUILD receives a semantic integration review even on the fast lane.
   // Its deterministic geometry gate catches measurable defects, while QA
   // checks whether the structure actually satisfies the requested design.
-  if (fastSpecialist) return fastSpecialist === 'mega-build' ? 1 : 0;
+  if (fastSpecialist) return ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist) ? 1 : 0;
   if (newGameCreation) return 1;
   return tier ? Math.min(2, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
 }
@@ -1146,7 +1147,9 @@ function analyzeActionGeometry(actions, message) {
     if (invalidPositionParts > 0) issues.push(invalidPositionParts + ' piezas tienen posición XYZ ausente o no numérica.');
     if (invalidSizeParts > 0) issues.push(invalidSizeParts + ' piezas tienen dimensiones ausentes, no numéricas o menores/iguales a cero.');
     if (invalidRotationParts > 0) issues.push(invalidRotationParts + ' piezas tienen rotación XYZ inválida.');
-    const houseIntent = /\b(casa|vivienda|mansión|mansion)\b/i.test(message);
+    const normalizedRequest = String(message || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const houseIntent = /\b(casa|vivienda|mansion)\b/.test(normalizedRequest);
+    const animalIntent = /\b(perro|perrita|cachorro|gato|gatito|animal|mascota|caballo|vaca|oveja|cerdo|zorro|lobo|oso|conejo|dragon|pajaro|ave|pez|tortuga|npc)\b/.test(normalizedRequest);
     const namedParts = parts.map(part => String(part && part.name || '').toLowerCase());
     const roleCount = pattern => namedParts.filter(name => pattern.test(name)).length;
     const windowGroups = new Set(namedParts.map(name => {
@@ -1175,8 +1178,25 @@ function analyzeActionGeometry(actions, message) {
     if (houseIntent && houseRoles.doors < 1) issues.push('Falta una puerta principal identificable.');
     if (houseIntent && houseRoles.foundation < 1) issues.push('Falta una cimentación o base identificable.');
     if (houseIntent && houseRoles.porch < 2) issues.push('Faltan elementos de porche, columnas o escalones.');
+    const animalNames = namedParts.join(' ');
+    const animalRoles = animalIntent ? {
+      head: roleCount(/head|cabeza|muzzle|hocico/),
+      body: roleCount(/body|torso|cuerpo|chest|pecho/),
+      limbs: roleCount(/leg|paw|foot|pata|pierna/),
+      ears: roleCount(/ear|oreja/),
+      tail: roleCount(/tail|cola/)
+    } : null;
+    if (animalIntent && parts.length < 14) issues.push('El animal tiene menos de 14 piezas; falta volumen y definición de silueta.');
+    if (animalIntent && (metrics.distinctX < 3 || metrics.extentSpanX < 3)) issues.push('El animal no tiene anchura suficiente para una silueta tridimensional.');
+    if (animalIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 2)) issues.push('El animal no tiene niveles suficientes para separar patas, cuerpo y cabeza.');
+    if (animalIntent && (metrics.distinctZ < 2 || metrics.extentSpanZ < 2)) issues.push('El animal carece de profundidad tridimensional.');
+    if (animalIntent && metrics.distinctShapes < 2) issues.push('El animal necesita variedad de formas geométricas para evitar el aspecto de bloques apilados.');
+    if (animalIntent && metrics.distinctColors < 2) issues.push('El animal necesita colores diferenciados para cuerpo, hocico/patas y rasgos.');
+    if (animalIntent && animalRoles.head < 1) issues.push('Falta una cabeza identificable en el ensamblaje del animal.');
+    if (animalIntent && animalRoles.body < 1) issues.push('Falta un volumen principal de cuerpo identificable.');
+    if (animalIntent && animalRoles.limbs < 2) issues.push('Faltan patas o extremidades nombradas por función.');
     if (duplicates > Math.max(1, Math.floor(parts.length * 0.15))) issues.push('Hay demasiadas piezas duplicadas en la misma posición y tamaño.');
-    return { ...metrics, houseRoles, issues };
+    return { ...metrics, houseRoles, animalRoles, issues };
   });
   if (!geometryActions.length) {
     return [{ model: 'Sin modelo 3D', partCount: 0, issues: ['La petición requiere una construcción 3D reconocible, pero no se generó CREATE_STRUCTURE ni CREATE_MODEL_BLUEPRINT.'] }];
@@ -1442,7 +1462,7 @@ async function generateMegaResponse({
     const passPrompt = 'AUDITORÍA FINAL INTEGRAL: comprueba dependencias, rutas, nombres, compatibilidad, fidelidad exacta a la petición, colores visuales y funcionalidad. Corrige solo defectos concretos. Elimina extras no solicitados. Devuelve las acciones completas, no una explicación.' +
       (currentGeometryDefects
         ? '\n\nDIAGNÓSTICO GEOMÉTRICO MEDIDO: ' + JSON.stringify(currentGeometryReport) +
-          '\nREPARACIÓN OBLIGATORIA: el borrador no se puede entregar así. Rediseña las acciones geométricas desde cero. No conserves filas, cuadrículas planas, pedestales ni bloques repetidos. Para una casa aplica el estándar arquitectónico alto: perímetro cerrado, interior, puerta en hueco real, cuatro ventanas con marcos y cristales, tejado inclinado de varias piezas, cimentación, porche conectado, escalones y columnas; 45–80 piezas con nombres semánticos, paleta de al menos tres colores y tres materiales. Usa CREATE_MODEL_BLUEPRINT con objetos XYZ completos. La geometría debe reconocerse sin leer los nombres.'
+          '\nREPARACIÓN OBLIGATORIA: rediseña las acciones 3D desde cero y corrige cada métrica reportada. No conserves filas, cuadrículas planas, pedestales ni bloques repetidos. Para una casa aplica arquitectura completa: perímetro, interior, puerta en hueco real, ventanas con marcos y cristales, techo inclinado, cimentación y entrada. Para un animal construye una silueta reconocible en 3D con cuerpo, cabeza, hocico, cuatro patas, orejas y cola cuando correspondan; usa piezas de tamaños y formas variadas, coloca volúmenes en X/Y/Z y nombra cada pieza por función. No simules rasgos solo con texto o nombres. Usa CREATE_MODEL_BLUEPRINT con objetos XYZ completos y paleta/materiales deliberados.'
         : '');
     const reviewed = await callMegaModel({
       roleId: 'qa',

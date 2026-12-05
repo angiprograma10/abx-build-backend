@@ -36,6 +36,31 @@ function makeHouse() {
   return [{ type: 'CREATE_MODEL_BLUEPRINT', name: 'Test_House', parent: 'Workspace', objects }];
 }
 
+
+test('animal model requests receive strict 3D silhouette validation', () => {
+  assert.equal(isComplexGeometryRequest('Crea un perro low-poly para mi juego'), true);
+  const objects = [
+    ['Body_Main','Block',[0,3,0],[4,2,2],'Brown'],
+    ['Head_Main','Ball',[0,4.5,-1.4],[2,2,2],'Brown'],
+    ['Muzzle_Main','Ball',[0,4,-2.3],[1.1,0.8,0.8],'Beige'],
+    ['Ear_Left','Wedge',[-0.8,5.4,-1.2],[0.7,1,0.6],'Brown'],
+    ['Ear_Right','Wedge',[0.8,5.4,-1.2],[0.7,1,0.6],'Brown'],
+    ['Leg_Front_Left','Cylinder',[-1.2,1.2,-0.6],[0.7,2,0.7],'Brown'],
+    ['Leg_Front_Right','Cylinder',[1.2,1.2,-0.6],[0.7,2,0.7],'Brown'],
+    ['Leg_Back_Left','Cylinder',[-1.2,1.2,0.8],[0.7,2,0.7],'Brown'],
+    ['Leg_Back_Right','Cylinder',[1.2,1.2,0.8],[0.7,2,0.7],'Brown'],
+    ['Tail_Main','Wedge',[0,3.8,1.6],[0.6,1.2,1.2],'Brown'],
+    ['Eye_Left','Ball',[-0.45,4.8,-2.1],[0.2,0.2,0.1],'Black'],
+    ['Eye_Right','Ball',[0.45,4.8,-2.1],[0.2,0.2,0.1],'Black'],
+    ['Paw_FL','Block',[-1.2,0.2,-0.6],[0.9,0.4,0.9],'Dark stone grey'],
+    ['Paw_FR','Block',[1.2,0.2,-0.6],[0.9,0.4,0.9],'Dark stone grey']
+  ].map(([name,shape,position,size,color])=>({name,shape,position,size,color,material:'SmoothPlastic',rotation:[0,0,0]}));
+  const report=analyzeActionGeometry([{type:'CREATE_MODEL_BLUEPRINT',name:'LowPolyDog',objects}], 'Crea un perro low-poly para mi juego');
+  assert.equal(report.length,1);
+  assert.deepEqual(report[0].issues,[]);
+  assert.ok(report[0].distinctShapes >= 2);
+});
+
 test('house blueprint passes minimum architecture and visual checks', () => {
   const report = analyzeActionGeometry(makeHouse(), 'Construye una casa');
   assert.equal(report.length, 1);
