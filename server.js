@@ -5,6 +5,7 @@ const cors = require('cors');
 const crypto = require('crypto');
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, isComplexGeometryRequest } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
+const { buildPluginCapabilityContext } = require('./agents/plugin-context');
 
 const app = express();
 app.disable('x-powered-by');
@@ -2646,7 +2647,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         message: effectiveMessage,
         history,
         buildMode,
-        projectContext: buildProjectMemoryContext(session.projectMemory),
+        projectContext: [buildProjectMemoryContext(session.projectMemory), buildPluginCapabilityContext(session.plugin)].filter(Boolean).join('\n\n'),
         systemInstruction: effectiveSystemInstruction + '\n\n' + JSON_CONTRACT_INSTRUCTION,
         signal: controller.signal,
         maxActions: CONFIG.maxPlanActions

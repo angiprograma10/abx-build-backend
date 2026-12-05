@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AGENTS, GLOBAL_VISUAL_RULE, getAgent, getAgentSystemInstructions, listAgents, agents } = require('../agents');
+const { AGENTS, GLOBAL_VISUAL_RULE, GLOBAL_TOOLBOX_RULE, getAgent, getAgentSystemInstructions, listAgents, agents } = require('../agents');
 
 test('registers every MEGA specialist', () => {
   for (const id of ['mega-chat', 'mega-director', 'mega-build', 'mega-scripting', 'mega-ui', 'mega-fx', 'mega-gameplay', 'qa']) {
@@ -12,12 +12,37 @@ test('registers every MEGA specialist', () => {
   assert.equal(listAgents().length, 8);
 });
 
-test('all visual specialists inherit mandatory color guidance', () => {
-  for (const id of ['mega-build', 'mega-ui', 'mega-fx']) {
-    assert.match(getAgentSystemInstructions(id), /color explícito y deliberado/i);
-    assert.match(getAgentSystemInstructions(id), /paleta coherente/i);
+test('all agents inherit strict visual and truthful Toolbox contracts', () => {
+  for (const id of Object.keys(AGENTS)) {
+    const prompt = getAgentSystemInstructions(id);
+    assert.match(prompt, /color deliberada/i);
+    assert.match(prompt, /No inventes IDs/i);
+    assert.match(prompt, /no la simules/i);
   }
-  assert.match(GLOBAL_VISUAL_RULE, /color explícito/i);
+  assert.match(GLOBAL_VISUAL_RULE, /No uses azul por defecto para todo/i);
+  assert.match(GLOBAL_TOOLBOX_RULE, /no define una acción genérica de búsqueda o inserción/i);
+});
+
+test('MEGA BUILD contract prioritizes real architecture and asset integration', () => {
+  const prompt = getAgentSystemInstructions('mega-build');
+  assert.match(prompt, /bounding box/i);
+  assert.match(prompt, /subensambles funcionales/i);
+  assert.match(prompt, /varias vistas/i);
+  assert.match(prompt, /escala, orientación, pivote/i);
+});
+
+test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention', () => {
+  const prompt = getAgentSystemInstructions('mega-gameplay');
+  assert.match(prompt, /core loop completo/i);
+  assert.match(prompt, /recompensas duplicadas/i);
+  assert.match(prompt, /economía y progresión/i);
+});
+
+test('MEGA UI contract covers responsive layouts, visual states and real interactions', () => {
+  const prompt = getAgentSystemInstructions('mega-ui');
+  assert.match(prompt, /sistema visual coherente/i);
+  assert.match(prompt, /móvil y escritorio/i);
+  assert.match(prompt, /contrato de cada botón/i);
 });
 
 test('agent modules expose stable specialist ids', () => {
