@@ -25,6 +25,12 @@ La documentación vigente de Google indica que el ajuste supervisado de Gemini s
 - `huggingface/README.md`: instrucciones del espacio de datasets.
 - `dataset.schema.json`: esquema interno de los ejemplos MEGA.
 
+## Recuperación de ejemplos durante la ejecución
+
+El backend incorpora `mega-examples.js`, que carga los JSONL versionados en `training/exports/` y selecciona hasta dos ejemplos relevantes para MEGA BUILD o MEGA UI mediante coincidencia léxica local. Solo se envía a Gemini una versión resumida de cada ejemplo (solicitud, respuesta y estructura de acciones), con un límite de contexto; no se copian acciones completas ni se necesita consultar Hugging Face en cada petición.
+
+Esto es recuperación de contexto (RAG ligero), no entrenamiento ni modificación de los pesos de Gemini. Los especialistas SCRIPTING, FX y GAMEPLAY no reciben ejemplos de BUILD/UI que no correspondan a su tarea. Las pruebas de recuperación están en `test/mega-examples.test.js`.
+
 ## Preparar el piloto
 
 ```bash
