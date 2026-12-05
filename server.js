@@ -466,6 +466,24 @@ const EXTENDED_ACTION_TYPES = new Set([
   'REPORT_EXTENDED_CONTRACT_SUMMARY',
   'RUN_EXTENDED_SELF_TESTS',
   'REPORT_EXTENDED_REGRESSION_MATRIX',
+  'CREATE_LADDER',
+  'CREATE_FENCE',
+  'CREATE_RAMP',
+  'CREATE_ROAD_SEGMENT',
+  'CREATE_ARCHWAY',
+  'CREATE_DOOR_ASSEMBLY',
+  'CREATE_WINDOW_ASSEMBLY',
+  'CREATE_LIGHT_RIG',
+  'CREATE_WAYPOINT_SET',
+  'CREATE_PLATFORM_COURSE',
+  'CREATE_UI_TOOLTIP',
+  'CREATE_UI_MODAL',
+  'CREATE_UI_NAVBAR',
+  'CREATE_UI_NOTIFICATION_STACK',
+  'REPORT_DUPLICATE_GEOMETRY',
+  'REPORT_UNANCHORED_PARTS',
+  'REPORT_EMPTY_FOLDERS',
+  'OPTIMIZE_SELECTION_RENDERING',
 ]);
 
 const ALLOWED_ACTIONS = new Set([
@@ -912,7 +930,21 @@ const EXTENDED_REQUIRED_FIELDS = Object.freeze({
   ADD_ATTRIBUTE_TO_SELECTION: ['name','value'],
   CREATE_PART_SET: ['parts'],
   CREATE_FOLDER_BATCH: ['names'],
-  CREATE_PART_FROM_BOUNDS: ['target']
+  CREATE_PART_FROM_BOUNDS: ['target'],
+  CREATE_LADDER: ['height','position'],
+  CREATE_FENCE: ['length','height','position'],
+  CREATE_RAMP: ['length','width','height','position'],
+  CREATE_ROAD_SEGMENT: ['start','finish','width'],
+  CREATE_ARCHWAY: ['width','height','position'],
+  CREATE_DOOR_ASSEMBLY: ['width','height','position'],
+  CREATE_WINDOW_ASSEMBLY: ['width','height','position'],
+  CREATE_LIGHT_RIG: ['target'],
+  CREATE_WAYPOINT_SET: ['points'],
+  CREATE_PLATFORM_COURSE: ['points','platformSize'],
+  CREATE_UI_TOOLTIP: ['parent','text'],
+  CREATE_UI_MODAL: ['parent','title'],
+  CREATE_UI_NAVBAR: ['parent','items'],
+  CREATE_UI_NOTIFICATION_STACK: ['parent']
 });
 
 function validateExtendedAction(raw) {
