@@ -2508,21 +2508,28 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     message.length > 140 ||
     /\b(juego|game|mapa|map|obby|casa|edificio|estadio|castillo|tienda|sistema|inventario|monedas|checkpoints|interfaz|dashboard|menú|menu|construcción|construccion|detallad[oa]|completo|profesional|varios|múltiples|multiples|scripts|mecánica|mecanica)\b/i.test(message)
   );
-  if (requiresBlueprint) {
-    const blueprint = await createBuildBlueprint({
+  try {
+    if (requiresBlueprint) {
+      let blueprint = null;
+      try {
+        blueprint = await createBuildBlueprint({
       model,
       apiKey: apiKeyForProvider(selectedProvider),
       message: effectiveMessage,
       history,
       signal: controller.signal,
-      buildMode
-    });
-    if (blueprint) {
-      effectiveMessage += '\n\n[PLANO TÉCNICO PREVIO DE MEGA — DEBES CONVERTIRLO EN ACCIONES REALES Y VERIFICARLO]\n' +
-        blueprint +
-        '\nNo copies el plano como texto de respuesta. Materializa sus requisitos en acciones válidas, respeta dependencias y límites, y corrige cualquier decisión que choque con la petición original.';
+          buildMode
+        });
+      } catch (blueprintError) {
+        if (controller.signal.aborted) throw blueprintError;
+        console.warn('[BUILD_BLUEPRINT] optional_planning_failed', cleanText(blueprintError?.message, 180));
+      }
+      if (blueprint) {
+        effectiveMessage += '\n\n[PLANO TÉCNICO PREVIO DE MEGA — DEBES CONVERTIRLO EN ACCIONES REALES Y VERIFICARLO]\n' +
+          blueprint +
+          '\nNo copies el plano como texto de respuesta. Materializa sus requisitos en acciones válidas, respeta dependencias y límites, y corrige cualquier decisión que choque con la petición original.';
+      }
     }
-  }
 
   const contents = history.map(item => ({
     role: item.role === 'model' ? 'model' : 'user',
@@ -2530,7 +2537,6 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
   }));
   contents.push({ role: 'user', parts: [{ text: effectiveMessage }] });
 
-  try {
     // Respeta estrictamente el modelo solicitado: no cambies de modelo ni proveedor
     // de forma silenciosa. Si falla, devuelve el error al usuario para que pueda decidir.
     let response = null;
