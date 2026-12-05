@@ -340,9 +340,39 @@ const COLORS = new Set([
   'burgundy', 'gold', 'gold yellow', 'silver',
   'dark stone grey', 'medium stone grey', 'light stone grey',
   'institutional white', 'flint', 'sand red', 'brick yellow',
-  'earth green', 'pastel brown', 'really black', 'really red',
-  'bright blue', 'bright yellow', 'bright orange'
+  'earth green', 'pastel brown', 'pastel blue', 'pastel light blue',
+  'pastel light green', 'pastel violet', 'pastel yellow', 'pastel orange',
+  'pastel red', 'pastel blue-green', 'sand blue', 'sand green', 'sand yellow',
+  'light orange', 'dark orange', 'bright green', 'dark brown', 'light brown',
+  'medium brown', 'medium blue', 'steel blue', 'dark purple', 'light purple',
+  'light pink', 'dark pink', 'light cyan', 'dark cyan',
+  'really black', 'really red', 'bright blue', 'bright yellow', 'bright orange'
 ]);
+
+function normalizeSetMember(value, allowed, compact = false) {
+  if (typeof value !== 'string') return '';
+  const normalize = input => {
+    const text = input.trim().toLowerCase().replace(/\\s+/g, ' ');
+    return compact ? text.replace(/[\\s_-]+/g, '') : text;
+  };
+  const key = normalize(value);
+  for (const member of allowed) {
+    if (normalize(member) === key) return member;
+  }
+  return '';
+}
+
+function normalizeBrickColor(value) {
+  return normalizeSetMember(value, COLORS);
+}
+
+function normalizeMaterialName(value) {
+  return normalizeSetMember(value, MATERIALS, true);
+}
+
+function normalizePartShape(value) {
+  return normalizeSetMember(value, SHAPES, true);
+}
 
 const EXTENDED_ACTION_TYPES = new Set([
   'CREATE_MODEL_BLUEPRINT',
@@ -578,18 +608,25 @@ function validatePart(raw, defaults = {}) {
   const fallbackPosition = defaults.position || [0, 5, 0];
   const position = vector3(raw.position, fallbackPosition, -500, 500);
   const rotation = vector3(raw.rotation, [0, 0, 0], -360, 360);
+  const color = raw.color === undefined || raw.color === null || raw.color === ''
+    ? 'blue' : normalizeBrickColor(raw.color);
+  const shape = raw.shape === undefined || raw.shape === null || raw.shape === ''
+    ? 'Block' : normalizePartShape(raw.shape);
+  const material = raw.material === undefined || raw.material === null || raw.material === ''
+    ? 'SmoothPlastic' : normalizeMaterialName(raw.material);
 
-  if (!size || !position || !rotation) return null;
+  // Do not silently replace an invalid explicit color/material/shape with a
+  // default. That hid model mistakes and collapsed carefully chosen palettes.
+  if (!size || !position || !rotation || !color || !shape || !material) return null;
 
   return {
     name: cleanText(raw.name, 60) || 'ABX_Part',
     size,
     position,
     rotation,
-    color: COLORS.has(raw.color) ? raw.color : 'blue',
-    shape: SHAPES.has(raw.shape) ? raw.shape : 'Block',
-    material: MATERIALS.has(raw.material)
-      ? raw.material : 'SmoothPlastic',
+    color,
+    shape,
+    material,
     transparency: clampNumber(raw.transparency, 0, 0, 1),
     reflectance: clampNumber(raw.reflectance, 0, 0, 1),
     anchored: typeof raw.anchored === 'boolean' ? raw.anchored : true,
@@ -1191,8 +1228,11 @@ function validateAction(raw) {
           if (!supportedKinds.has(kind)) continue;
           if (kind === 'Enum' && (!isObject(value) || typeof value.enum !== 'string' || typeof value.name !== 'string')) continue;
         } else if (colorProperties.has(name)) {
-          if (typeof value === 'string' && COLORS.has(value)) kind = 'BrickColor';
-          else if (Array.isArray(value) && value.length === 3 && value.every(n => Number.isFinite(Number(n)))) {
+          if (typeof value === 'string') {
+            value = normalizeBrickColor(value);
+            if (!value) continue;
+            kind = 'BrickColor';
+          } else if (Array.isArray(value) && value.length === 3 && value.every(n => Number.isFinite(Number(n)))) {
             value = value.map(n => Math.max(0,Math.min(255,Number(n)))); kind = 'Color3';
           } else continue;
         } else if (['Size','Position','Orientation','AnchorPoint','CanvasSize','CellSize','CellPadding'].includes(name)) {
@@ -1201,6 +1241,13 @@ function validateAction(raw) {
           value = value.map(Number);
         } else if (enumProperties[name]) {
           if (typeof value !== 'string') continue;
+          if (enumProperties[name] === 'Material') {
+            value = normalizeMaterialName(value);
+            if (!value) continue;
+          } else if (enumProperties[name] === 'PartType') {
+            value = normalizePartShape(value);
+            if (!['Block', 'Ball', 'Cylinder'].includes(value)) continue;
+          }
           value = {enum:enumProperties[name],name:value}; kind = 'Enum';
         } else if (typeof value === 'string') {
           value = value.slice(0,500);
@@ -2995,14 +3042,13 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`ABX Build Backend escuchando en el puerto ${PORT}`);
-});
+let server = null;
 
 function shutdown(signal) {
   console.log(`Recibida señal ${signal}; cerrando servidor...`);
   clearInterval(cleanupTimer);
 
+  if (!server) return process.exit(0);
   server.close(() => {
     sessions.clear();
     rateBuckets.clear();
@@ -3012,5 +3058,19 @@ function shutdown(signal) {
   setTimeout(() => process.exit(1), 10000).unref();
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`ABX Build Backend escuchando en el puerto ${PORT}`);
+  });
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
+module.exports = {
+  app,
+  validateAction,
+  validatePart,
+  normalizeBrickColor,
+  normalizeMaterialName,
+  normalizePartShape
+};
