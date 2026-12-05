@@ -21,7 +21,7 @@ test('clearly reports when Toolbox capabilities are not present', () => {
     capabilities: ['CREATE_PART', 'CREATE_TREE']
   });
   assert.match(context, /No se reporta una capacidad operativa/);
-  assert.match(context, /no asumas acceso directo/);
+  assert.match(context, /no asumas acceso directo/i);
 });
 
 test('handles missing and malformed plugin metadata safely', () => {

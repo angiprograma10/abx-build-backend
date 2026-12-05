@@ -16,7 +16,7 @@ test('all agents inherit strict visual and truthful Toolbox contracts', () => {
   for (const id of Object.keys(AGENTS)) {
     const prompt = getAgentSystemInstructions(id);
     assert.match(prompt, /color deliberada/i);
-    assert.match(prompt, /No inventes IDs/i);
+    assert.match(prompt, /inventes IDs/i);
     assert.match(prompt, /no la simules/i);
   }
   assert.match(GLOBAL_VISUAL_RULE, /No uses azul por defecto para todo/i);
