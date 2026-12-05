@@ -1,5 +1,7 @@
 'use strict';
 
+const { getRelevantExamples } = require('./mega-examples');
+
 const MEGA_ROLES = Object.freeze({
   'mega-chat': {
     name: 'MEGA CHAT',
@@ -621,12 +623,14 @@ function roleSystemPrompt(roleId, sharedSystemInstruction) {
 function specialistMessages(roleId, sharedSystemInstruction, message, context, history) {
   const system = roleSystemPrompt(roleId, sharedSystemInstruction);
   const contextText = context ? '\n\nCONTEXTO COMPARTIDO DEL PROYECTO:\n' + context : '';
+  const examples = getRelevantExamples(roleId, message, 2);
+  const examplesText = examples ? '\n\n' + examples : '';
   return [
     { role: 'system', content: system },
     ...history,
     {
       role: 'user',
-      content: 'PETICIÓN ORIGINAL:\n' + message + contextText +
+      content: 'PETICIÓN ORIGINAL:\n' + message + contextText + examplesText +
         '\n\nDevuelve solo JSON válido con las propiedades reply (string) y actions (array). ' +
         'Usa exclusivamente acciones admitidas por el contrato del sistema. No uses Markdown.'
     }
