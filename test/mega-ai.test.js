@@ -299,7 +299,7 @@ test('retries temporary 503 overloads and automatically switches to a fallback G
   };
   try {
     const result = await mega.generateMegaResponse({
-      selectedModel: 'mega-build',
+      selectedModel: 'mega-lite',
       message: 'Analiza una construcción',
       history: [],
       buildMode: 'standard',
