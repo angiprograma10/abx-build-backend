@@ -769,7 +769,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
   if (!endpoint) {
     if (!isExternalFallbackAllowed()) {
       const error = new Error('MEGA necesita su servidor propio de inferencia. Configura MEGA_INFERENCE_URL; el uso de proveedores externos está desactivado.');
-      error.code = 'MEGA_SELF_HOSTED_REQUIRED';
+      error.code = 'MEGA_NOT_CONFIGURED';
       error.httpStatus = 503;
       throw error;
     }
