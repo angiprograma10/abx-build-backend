@@ -3,7 +3,7 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
-const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse } = require('./mega-ai');
+const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, isComplexGeometryRequest } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 
 const app = express();
@@ -2577,7 +2577,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     'mega-max': 180 * 1000
   };
   const requestTimeout = selectedProvider === 'mega'
-    ? (megaTimeouts[model] || CONFIG.geminiTimeoutMs)
+    ? Math.max(megaTimeouts[model] || CONFIG.geminiTimeoutMs, isComplexGeometryRequest(message) ? 120 * 1000 : 0)
     : CONFIG.geminiTimeoutMs;
   const timeout = setTimeout(() => controller.abort(), requestTimeout);
 
