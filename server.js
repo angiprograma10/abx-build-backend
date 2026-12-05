@@ -1227,14 +1227,6 @@ function validateAction(raw) {
           kind = cleanText(rawValue.kind,30) || 'raw';
           if (!supportedKinds.has(kind)) continue;
           if (kind === 'Enum' && (!isObject(value) || typeof value.enum !== 'string' || typeof value.name !== 'string')) continue;
-        } else if (colorProperties.has(name)) {
-          if (typeof value === 'string') {
-            value = normalizeBrickColor(value);
-            if (!value) continue;
-            kind = 'BrickColor';
-          } else if (Array.isArray(value) && value.length === 3 && value.every(n => Number.isFinite(Number(n)))) {
-            value = value.map(n => Math.max(0,Math.min(255,Number(n)))); kind = 'Color3';
-          } else continue;
         } else if (['Size','Position','Orientation','AnchorPoint','CanvasSize','CellSize','CellPadding'].includes(name)) {
           if (!Array.isArray(value) || ![2,3,4].includes(value.length) || !value.every(n => Number.isFinite(Number(n)))) continue;
           kind = value.length === 4 ? 'UDim2' : value.length === 2 ? 'Vector2' : 'Vector3';
@@ -1243,17 +1235,45 @@ function validateAction(raw) {
           if (typeof value !== 'string') continue;
           if (enumProperties[name] === 'Material') {
             value = normalizeMaterialName(value);
-            if (!value) continue;
+            if (!value) return null;
           } else if (enumProperties[name] === 'PartType') {
             value = normalizePartShape(value);
-            if (!['Block', 'Ball', 'Cylinder'].includes(value)) continue;
+            if (!['Block', 'Ball', 'Cylinder'].includes(value)) return null;
           }
           value = {enum:enumProperties[name],name:value}; kind = 'Enum';
         } else if (typeof value === 'string') {
           value = value.slice(0,500);
         } else if (typeof value === 'number' && Number.isFinite(value)) {
           value = Math.max(-1e9,Math.min(1e9,value));
-        } else if (typeof value !== 'boolean') continue;
+        } else if (typeof value !== 'boolean' && !colorProperties.has(name)) continue;
+
+        // Normalize both shorthand and typed Color3/BrickColor/Enum payloads.
+        if (colorProperties.has(name)) {
+          if (typeof value === 'string' && (kind === 'raw' || kind === 'BrickColor')) {
+            value = normalizeBrickColor(value);
+            if (!value) return null;
+            kind = 'BrickColor';
+          } else if (Array.isArray(value) && value.length === 3 &&
+              value.every(n => Number.isFinite(Number(n))) && (kind === 'raw' || kind === 'Color3')) {
+            value = value.map(n => Math.max(0,Math.min(255,Number(n))));
+            kind = 'Color3';
+          } else {
+            return null;
+          }
+        }
+
+        if (name === 'Material' && kind === 'Enum') {
+          if (value.enum !== 'Material') return null;
+          const material = normalizeMaterialName(value.name);
+          if (!material) return null;
+          value = { enum: 'Material', name: material };
+        }
+        if (name === 'Shape' && kind === 'Enum') {
+          if (value.enum !== 'PartType') return null;
+          const shape = normalizePartShape(value.name);
+          if (!['Block', 'Ball', 'Cylinder'].includes(shape)) return null;
+          value = { enum: 'PartType', name: shape };
+        }
         entries.push({name,value,kind});
       }
       if (!entries.length) return null;
