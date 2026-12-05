@@ -1262,6 +1262,18 @@ function validateAction(raw) {
           }
         }
 
+        if (name === 'Material' && kind === 'raw' && typeof value === 'string') {
+          const material = normalizeMaterialName(value);
+          if (!material) return null;
+          value = { enum: 'Material', name: material };
+          kind = 'Enum';
+        }
+        if (name === 'Shape' && kind === 'raw' && typeof value === 'string') {
+          const shape = normalizePartShape(value);
+          if (!['Block', 'Ball', 'Cylinder'].includes(shape)) return null;
+          value = { enum: 'PartType', name: shape };
+          kind = 'Enum';
+        }
         if (name === 'Material' && kind === 'Enum') {
           if (value.enum !== 'Material') return null;
           const material = normalizeMaterialName(value.name);
