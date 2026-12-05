@@ -1041,10 +1041,11 @@ function isComplexGeometryRequest(message) {
 
   // Strict whole-model geometry checks apply to new builds, not edits to an
   // existing building (e.g. recolor a house, add a window, repair a roof).
-  const explicitCreation = /\b(crea|crear|construye|construir|construccion|haz|hacer|hazme|modela|modelar|disena|disenar|genera|generar|levanta|armar|arma|build|create|make|design|generate)\b/.test(text);
-  const editIntent = /\b(cambia|cambiar|modifica|modificar|corrige|corregir|repara|reparar|anade|agrega|agregar|elimina|eliminar|quita|quitar|mueve|mover|pinta|pintar|colorea|colorear|actualiza|actualizar|reemplaza|reemplazar|fix|change|update|recolor|add|remove)\b/.test(text);
+  const explicitCreation = /\b(crea|crear|construye|construir|hacer|hazme|modela|modelar|disena|disenar|genera|generar|levanta|armar|arma|build|create|make|design|generate)\b/.test(text) ||
+    /\bhaz\s+(?:un|una|el|la)?\s*(?:casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
+  const editIntent = /\b(cambia|cambiar|modifica|modificar|corrige|corregir|repara|reparar|anade|agrega|agregar|incluye|incluir|tenga|tienen|sea|elimina|eliminar|quita|quitar|mueve|mover|pinta|pintar|colorea|colorear|actualiza|actualizar|reemplaza|reemplazar|fix|change|update|recolor|add|remove)\b/.test(text);
   const requestedObject = /\b(quiero|necesito|dame)\b/.test(text) ||
-    /\b(un|una|el|la|mi)\s+(casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
+    /^\s*(?:un|una)\s+(casa|vivienda|edificio|castillo|estadio|ciudad|torre|puente|escuela|hospital|tienda|granja|mansion|mapa|obby)\b/.test(text);
   return explicitCreation || (requestedObject && !editIntent);
 }
 
