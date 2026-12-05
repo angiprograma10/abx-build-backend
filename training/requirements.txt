@@ -1,7 +1,8 @@
-# Versiones compatibles del entorno de entrenamiento; instalar PyTorch según CUDA del host.
-torch>=2.4
-transformers>=4.48
+# Instalar PyTorch según la versión CUDA del host y la matriz compatible de gpt-oss.
+torch>=2.8.0
+transformers>=4.55.0
 datasets>=3.0
-peft>=0.14
+peft>=0.17.0
+trl>=0.20.0
 accelerate>=1.2
 safetensors>=0.4
