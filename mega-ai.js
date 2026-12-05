@@ -2,6 +2,7 @@
 
 const { getRelevantExamples } = require('./mega-examples');
 const { getAgentSystemInstructions, listAgents } = require('./agents');
+const { getRotatedHalfExtents, inspectPartGeometry } = require('./quality-engine');
 
 const MEGA_ROLES = Object.freeze({
   'mega-chat': {
@@ -1082,6 +1083,12 @@ function analyzeActionGeometry(actions, message) {
       sx: validPositiveSize(part.size) ? Number(part.size[0]) : 0,
       sy: validPositiveSize(part.size) ? Number(part.size[1]) : 0,
       sz: validPositiveSize(part.size) ? Number(part.size[2]) : 0,
+      ...(() => {
+        const half = validPositiveSize(part.size)
+          ? getRotatedHalfExtents(part.size, validVector3(part.rotation) ? part.rotation : [0, 0, 0])
+          : [0, 0, 0];
+        return { hx: half[0], hy: half[1], hz: half[2] };
+      })(),
       shape: String(part.shape || '').toLowerCase(),
       rx: validVector3(part.rotation) ? Number(part.rotation[0]) : 0,
       ry: validVector3(part.rotation) ? Number(part.rotation[1]) : 0,
@@ -1089,10 +1096,12 @@ function analyzeActionGeometry(actions, message) {
     }));
     const distinct = values => new Set(values.map(value => Math.round(value * 10) / 10)).size;
     const span = key => points.length ? Math.max(...points.map(p => p[key])) - Math.min(...points.map(p => p[key])) : 0;
+    // Use the rotated world-space AABB, not unrotated size/2.
     const extentSpan = key => points.length
-      ? Math.max(...points.map(p => p[key] + p['s' + key] / 2)) -
-        Math.min(...points.map(p => p[key] - p['s' + key] / 2))
+      ? Math.max(...points.map(p => p[key] + p['h' + key])) -
+        Math.min(...points.map(p => p[key] - p['h' + key]))
       : 0;
+    const partInspection = inspectPartGeometry(parts);
     const signatures = points.map(p =>
       [p.shape,p.x,p.y,p.z,p.sx,p.sy,p.sz,p.rx,p.ry,p.rz]
         .map(v => typeof v === 'number' ? Math.round(v * 10) / 10 : v).join(':')
@@ -1119,9 +1128,10 @@ function analyzeActionGeometry(actions, message) {
       distinctMaterials: new Set(parts.map(part => String(part && part.material || '').trim().toLowerCase()).filter(Boolean)).size,
       distinctShapes: new Set(parts.map(part => String(part && part.shape || '').trim().toLowerCase()).filter(Boolean)).size,
       missingColorParts: parts.filter(part => !String(part && part.color || '').trim()).length,
-      missingMaterialParts: parts.filter(part => !String(part && part.material || '').trim()).length
+      missingMaterialParts: parts.filter(part => !String(part && part.material || '').trim()).length,
+      ...partInspection.metrics
     };
-    const issues = [];
+    const issues = [...partInspection.issues];
     if (metrics.missingColorParts > 0) issues.push(metrics.missingColorParts + ' piezas visibles no tienen color explícito.');
     if (metrics.missingMaterialParts > 0) issues.push(metrics.missingMaterialParts + ' piezas no tienen material explícito.');
     if (invalidPositionParts > 0) issues.push(invalidPositionParts + ' piezas tienen posición XYZ ausente o no numérica.');
