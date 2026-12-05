@@ -829,6 +829,8 @@ test('retries geometry repair internally until the house passes validation', asy
       signal:undefined
     });
     assert.equal(requests.length, 3, 'MEGA must retry a failed geometry repair internally');
+    assert.ok(requests[1].generationConfig.maxOutputTokens >= 7000, 'MEGA Lite must reserve enough tokens for a complete house repair');
+    assert.ok(requests[2].generationConfig.maxOutputTokens >= 7000, 'the second geometry repair must also have a non-zero budget');
     assert.match(requests[1].contents.at(-1).parts[0].text, /DIAGNÓSTICO GEOMÉTRICO MEDIDO/);
     assert.match(requests[1].contents.at(-1).parts[0].text, /REPARACIÓN OBLIGATORIA/);
     assert.match(requests[2].contents.at(-1).parts[0].text, /DIAGNÓSTICO GEOMÉTRICO MEDIDO/);
