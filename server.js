@@ -48,8 +48,9 @@ const dailyTokenUsage = new Map();
 const DAILY_TOKEN_LIMIT = 10;
 
 function validClientId(value) {
-  const id = cleanText(value, 80);
-  return /^[a-zA-Z0-9_-]{16,80}$/.test(id) ? id : '';
+  if (typeof value !== 'string') return '';
+  const id = value.trim();
+  return id.length <= 80 && /^[a-zA-Z0-9_-]{16,80}$/.test(id) ? id : '';
 }
 function tokenDay() {
   // Reset at midnight in Mexico City, the primary audience timezone.
@@ -845,9 +846,11 @@ function validateTreeNode(node, state, depth = 0) {
 }
 
 function validPath(value) {
-  const path = cleanText(value, 300);
-  if (!path || path.includes('..') || path.includes('//')) return '';
+  if (typeof value !== 'string') return '';
+  const path = value.trim();
+  if (!path || path.length > 300 || path.includes('..') || path.includes('//')) return '';
   if (!/^[A-Za-z0-9_ .\-/]+$/.test(path)) return '';
+  if (path.startsWith('/') || path.endsWith('/') || path.startsWith('.') || path.endsWith('.')) return '';
   return path;
 }
 
@@ -1393,13 +1396,15 @@ function getSession(code) {
 }
 
 function validCode(value) {
-  const code = cleanText(value, 5);
-  return /^\d{5}$/.test(code) ? code : '';
+  if (typeof value !== 'string') return '';
+  const code = value.trim();
+  return code.length === 5 && /^\d{5}$/.test(code) ? code : '';
 }
 
 function validPluginVersion(value) {
-  const version = cleanText(value, 40);
-  return /^(?:v)?\d{1,3}\.\d{1,3}\.\d{1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(version)
+  if (typeof value !== 'string') return '';
+  const version = value.trim();
+  return version.length <= 40 && /^(?:v)?\d{1,3}\.\d{1,3}\.\d{1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(version)
     ? version.replace(/^v/, '')
     : '';
 }
@@ -1409,8 +1414,8 @@ function validPluginCapabilities(value) {
   return [...new Set(value
     .slice(0, 200)
     .filter(item => typeof item === 'string')
-    .map(item => cleanText(item, 80).toUpperCase())
-    .filter(item => /^[A-Z][A-Z0-9_]{1,79}$/.test(item)))];
+    .map(item => item.trim().toUpperCase())
+    .filter(item => item.length <= 80 && /^[A-Z][A-Z0-9_]{1,79}$/.test(item)))];
 }
 
 function makeSession() {
@@ -3104,5 +3109,10 @@ module.exports = {
   validatePart,
   normalizeBrickColor,
   normalizeMaterialName,
-  normalizePartShape
+  normalizePartShape,
+  validPath,
+  validClientId,
+  validCode,
+  validPluginVersion,
+  validPluginCapabilities
 };
