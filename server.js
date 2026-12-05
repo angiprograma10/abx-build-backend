@@ -72,8 +72,8 @@ function spendDailyToken(clientId, amount = 1) {
   return usageFor(clientId);
 }
 
-const FREE_GEMINI_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
-const FREE_GEMINI_FALLBACKS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const FREE_GEMINI_MODELS = new Set(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+const FREE_GEMINI_FALLBACKS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const ALLOWED_MODELS = new Set([
   'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
@@ -2513,11 +2513,11 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       let blueprint = null;
       try {
         blueprint = await createBuildBlueprint({
-      model,
-      apiKey: apiKeyForProvider(selectedProvider),
-      message: effectiveMessage,
-      history,
-      signal: controller.signal,
+          model,
+          apiKey: apiKeyForProvider(selectedProvider),
+          message: effectiveMessage,
+          history,
+          signal: controller.signal,
           buildMode
         });
       } catch (blueprintError) {
