@@ -352,8 +352,8 @@ const COLORS = new Set([
 function normalizeSetMember(value, allowed, compact = false) {
   if (typeof value !== 'string') return '';
   const normalize = input => {
-    const text = input.trim().toLowerCase().replace(/\\s+/g, ' ');
-    return compact ? text.replace(/[\\s_-]+/g, '') : text;
+    const text = input.trim().toLowerCase().replace(/\s+/g, ' ');
+    return compact ? text.replace(/[\s_-]+/g, '') : text;
   };
   const key = normalize(value);
   for (const member of allowed) {
