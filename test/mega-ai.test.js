@@ -35,7 +35,7 @@ test('publishes five MEGA specialists and hides internal inference credentials',
     const catalog = mega.getMegaCatalog();
     assert.equal(status.configured, true);
     assert.equal(status.endpointConfigured, false);
-    assert.equal(status.runtimeMode, 'temporary-bootstrap');
+    assert.equal(status.runtimeMode, 'gemini-api');
     assert.equal(status.models.length, 5);
     assert.equal(catalog.length, 5);
     assert.deepEqual(
@@ -76,7 +76,7 @@ test('routes MEGA Lite through the director and coordinates the selected special
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
 
   const responses = [
     {
@@ -144,7 +144,7 @@ test('includes strict scope fidelity and intentional color rules in director and
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
 
   const responses = [
     { reply: 'Sistema de monedas preparado.', actions: [] }
@@ -222,7 +222,7 @@ test('passes confirmed Roblox plugin project memory into a targeted repair reque
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
 
   let captured = null;
   global.fetch = async (_url, options) => {
@@ -275,8 +275,8 @@ test('retries temporary 503 overloads and automatically switches to a fallback G
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'primary-test-model';
-  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'backup-test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-primary-test';
+  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-backup-test';
   process.env.MEGA_RETRY_BASE_MS = '0';
   const calls = [];
   global.fetch = async url => {
@@ -308,9 +308,9 @@ test('retries temporary 503 overloads and automatically switches to a fallback G
     });
     assert.equal(result.reply, 'Resuelto con respaldo');
     assert.equal(calls.length, 3);
-    assert.match(calls[0], /primary-test-model/);
-    assert.match(calls[1], /primary-test-model/);
-    assert.match(calls[2], /backup-test-model/);
+    assert.match(calls[0], /gemini-primary-test/);
+    assert.match(calls[1], /gemini-primary-test/);
+    assert.match(calls[2], /gemini-backup-test/);
   } finally {
     global.fetch = oldFetch;
     for (const [key,value] of Object.entries({
@@ -340,8 +340,8 @@ test('switches model when one Gemini model has exhausted quota', async () => {
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'quota-test-model';
-  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'available-test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-quota-test';
+  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-available-test';
   process.env.MEGA_RETRY_BASE_MS = '0';
   const calls = [];
   global.fetch = async url => {
@@ -373,8 +373,8 @@ test('switches model when one Gemini model has exhausted quota', async () => {
     });
     assert.equal(result.reply, 'Resuelto con respaldo de cuota');
     assert.equal(calls.length, 2);
-    assert.match(calls[0], /quota-test-model/);
-    assert.match(calls[1], /available-test-model/);
+    assert.match(calls[0], /gemini-quota-test/);
+    assert.match(calls[1], /gemini-available-test/);
   } finally {
     global.fetch = oldFetch;
     for (const [key,value] of Object.entries({
@@ -401,8 +401,8 @@ test('sanitizes final quota and overload errors instead of surfacing provider te
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'quota-test-model';
-  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'backup-1,backup-2';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-quota-test';
+  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-backup-1,gemini-backup-2';
   process.env.MEGA_RETRY_BASE_MS = '0';
   let calls = 0;
   global.fetch = async () => {
@@ -563,7 +563,7 @@ test('runs a MEGA specialist through the temporary runtime when no GPU endpoint 
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
   let captured = null;
   global.fetch = async (url, options) => {
     captured = { url, options };
@@ -612,7 +612,7 @@ test('repairs malformed and incomplete model output before returning MEGA action
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
 
   const responses = [
     'No puedo devolverlo en ese formato.',
@@ -668,7 +668,7 @@ test('uses the fast lane for long single-domain build requests without an extra 
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
   let calls = 0;
   global.fetch = async (_url, options) => {
     calls++;
@@ -761,7 +761,7 @@ test('retries geometry repair internally until the house passes validation', asy
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
 
   const weakHouse = {
     type: 'CREATE_MODEL_BLUEPRINT',
@@ -794,7 +794,15 @@ test('retries geometry repair internally until the house passes validation', asy
       {name:'RoofRight',shape:'Wedge',size:[16,5,28],position:[7,12,0],rotation:[0,180,0],color:'Really black',material:'Slate'},
       {name:'Porch',shape:'Block',size:[12,1,5],position:[0,1,15],color:'Brown',material:'Wood'},
       {name:'Step',shape:'Block',size:[8,0.5,2],position:[0,0.5,18],color:'Dark stone grey',material:'Concrete'},
-      {name:'Trim1',shape:'Block',size:[30,0.5,0.5],position:[0,9.7,12],color:'Black',material:'Wood'}
+      {name:'Trim1',shape:'Block',size:[30,0.5,0.5],position:[0,9.7,12],color:'Black',material:'Wood'},
+      {name:'Window3_Glass',shape:'Block',size:[4,4,0.4],position:[-10,6,-12.6],color:'Pastel light blue',material:'Glass'},
+      {name:'Window4_Glass',shape:'Block',size:[4,4,0.4],position:[10,6,-12.6],color:'Pastel light blue',material:'Glass'},
+      ...Array.from({length:19}, (_,i) => ({
+        name:'WallDetail_'+i,shape:'Block',size:[0.6,0.6,0.6],
+        position:[-12+(i%7)*4,2+Math.floor(i/7)*3,-10+(i%3)*10],
+        color:['Brown','White','Dark stone grey'][i%3],
+        material:['Wood','Concrete','Metal'][i%3]
+      }))
     ]
   };
   const responses = [
@@ -841,7 +849,7 @@ test('MEGA specialist prompts use a concise natural Roblox developer voice and b
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
   let captured;
   global.fetch = async (_url, options) => {
     captured = JSON.parse(options.body);
@@ -860,7 +868,8 @@ test('MEGA specialist prompts use a concise natural Roblox developer voice and b
     assert.match(prompt, /desarrollador experimentado de Roblox Studio/);
     assert.match(prompt, /respuestas visibles deben ser cortas y humanas/);
     assert.match(prompt, /CREATE_MODEL_BLUEPRINT/);
-    assert.match(prompt, /No es una caja ni tres filas/);
+    assert.match(prompt, /No entregues una construcción genérica hecha de cubos repetidos/);
+    assert.match(captured.contents.at(-1).parts[0].text, /REFERENCIAS INTERNAS DEL DATASET MEGA/);
   } finally {
     global.fetch = oldFetch;
     if (oldUrl === undefined) delete process.env.MEGA_INFERENCE_URL; else process.env.MEGA_INFERENCE_URL = oldUrl;
@@ -876,7 +885,7 @@ test('compacts oversized specialist output internally instead of asking the user
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
   const oversized = Array.from({length:11}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
   const compacted = Array.from({length:10}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
   const prompts = [];
@@ -918,7 +927,7 @@ test('routes a new step-reward game through Director, gameplay, scripting, and U
   const oldFetch = global.fetch;
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
-  process.env.MEGA_BOOTSTRAP_MODEL = 'test-model';
+  process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-test-model';
 
   const responses = [
     {
