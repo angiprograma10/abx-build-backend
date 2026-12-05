@@ -1285,9 +1285,26 @@ function validCode(value) {
   return /^\d{5}$/.test(code) ? code : '';
 }
 
+function validPluginVersion(value) {
+  const version = cleanText(value, 40);
+  return /^(?:v)?\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(version)
+    ? version.replace(/^v/, '')
+    : '';
+}
+
+function validPluginCapabilities(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value
+    .slice(0, 120)
+    .filter(item => typeof item === 'string')
+    .map(item => cleanText(item, 80).toUpperCase())
+    .filter(item => /^[A-Z][A-Z0-9_]{1,79}$/.test(item)))];
+}
+
 function makeSession() {
   return {
     connected: false,
+    plugin: { version: '', capabilities: [], reportedAt: null },
     createdAt: Date.now(),
     lastSeen: Date.now(),
     queue: [],
@@ -1438,8 +1455,37 @@ app.post('/connect', rateLimit(30), (req, res) => {
     return res.status(404).json({ ok: false, error: 'Código no encontrado.' });
   }
 
+  const hasVersion = Object.prototype.hasOwnProperty.call(req.body || {}, 'pluginVersion');
+  const hasCapabilities = Object.prototype.hasOwnProperty.call(req.body || {}, 'capabilities');
+  const pluginVersion = hasVersion ? validPluginVersion(req.body.pluginVersion) : '';
+  if (hasVersion && !pluginVersion) {
+    return res.status(400).json({ ok: false, error: 'Versión de plugin inválida.' });
+  }
+  if (hasCapabilities && !Array.isArray(req.body.capabilities)) {
+    return res.status(400).json({ ok: false, error: 'Lista de capacidades inválida.' });
+  }
+
   session.connected = true;
-  res.json({ ok: true, connected: true });
+  if (hasVersion || hasCapabilities) {
+    session.plugin = {
+      version: pluginVersion || session.plugin.version,
+      capabilities: hasCapabilities
+        ? validPluginCapabilities(req.body.capabilities)
+        : session.plugin.capabilities,
+      reportedAt: new Date().toISOString()
+    };
+  }
+  res.json({
+    ok: true,
+    connected: true,
+    protocolVersion: 1,
+    plugin: {
+      version: session.plugin.version || null,
+      capabilitiesReceived: session.plugin.capabilities.length,
+      metadataReported: Boolean(session.plugin.reportedAt)
+    },
+    note: 'La recepción de capacidades no garantiza que cada acción haya sido verificada en Roblox Studio.'
+  });
 });
 
 app.post('/send', rateLimit(60), (req, res) => {
