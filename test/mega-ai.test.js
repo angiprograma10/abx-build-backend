@@ -511,7 +511,7 @@ test('runs independent specialists in parallel to reduce MEGA response time', as
       selectedModel: 'mega-lite-2',
       message: 'Crea un objeto 3D y una interfaz de bienvenida',
       history: [],
-      buildMode: 'standard',
+      buildMode: 'full-game',
       systemInstruction: 'Test',
       signal: undefined
     });
