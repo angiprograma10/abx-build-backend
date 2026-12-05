@@ -509,7 +509,7 @@ test('runs independent specialists in parallel to reduce MEGA response time', as
   try {
     const result = await mega.generateMegaResponse({
       selectedModel: 'mega-lite-2',
-      message: 'Crea una casa y una interfaz de bienvenida',
+      message: 'Crea un objeto 3D y una interfaz de bienvenida',
       history: [],
       buildMode: 'standard',
       systemInstruction: 'Test',
