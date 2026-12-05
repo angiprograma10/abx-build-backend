@@ -1367,7 +1367,7 @@ async function generateMegaResponse({
   // tightly scoped prompt. Avoid a second full model round-trip; complex,
   // multi-specialist work still receives the configured integration audit.
   const geometryReport = analyzeActionGeometry(finalParsed.actions, message);
-  const geometryDefects = geometryReport.some(report => report.issues && report.issues.length);
+  let geometryDefects = geometryReport.some(report => report.issues && report.issues.length);
   // Fast builds stay single-pass when their geometry is sound. A measurable
   // spatial defect triggers one targeted repair instead of shipping a bad model.
   const configuredQaPasses = fastSpecialist
@@ -1376,7 +1376,7 @@ async function generateMegaResponse({
       ? 1
       : (tier ? Math.min(2, tier.qaPasses) : (isDirector && combinedActions.length ? 1 : 0));
   const geometryRepairPasses = geometryDefects ? 2 : 0;
-  const qaPasses = Math.max(configuredQaPasses, geometryRepairPasses);
+  let qaPasses = Math.max(configuredQaPasses, geometryRepairPasses);
   for (let pass = 0; pass < qaPasses && (finalParsed.actions.length || geometryDefects); pass++) {
     const currentGeometryReport = analyzeActionGeometry(finalParsed.actions, message);
     const currentGeometryDefects = currentGeometryReport.some(report => report.issues && report.issues.length);
@@ -1405,7 +1405,15 @@ async function generateMegaResponse({
         actions: reviewed.parsed.actions
       };
     }
-    if (geometryDefects && !analyzeActionGeometry(finalParsed.actions, message).some(report => report.issues && report.issues.length)) break;
+    const postReviewGeometryReport = analyzeActionGeometry(finalParsed.actions, message);
+    const postReviewGeometryDefects = postReviewGeometryReport.some(report => report.issues && report.issues.length);
+    if (postReviewGeometryDefects && !currentGeometryDefects) {
+      // A general QA pass can accidentally damage a previously valid model.
+      // Schedule a targeted geometry repair instead of shipping or immediately rejecting it.
+      geometryDefects = true;
+      qaPasses = Math.min(3, Math.max(qaPasses, pass + 2));
+    }
+    if (currentGeometryDefects && !postReviewGeometryDefects) break;
   }
 
   // Always validate the final draft, including changes made by a non-geometry QA pass.
