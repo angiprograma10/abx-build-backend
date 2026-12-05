@@ -1,6 +1,7 @@
 'use strict';
 
 const { getRelevantExamples } = require('./mega-examples');
+const { getAgentSystemInstructions, listAgents } = require('./agents');
 
 const MEGA_ROLES = Object.freeze({
   'mega-chat': {
@@ -638,9 +639,10 @@ const MEGA_DEVELOPER_PERSONA = [
 
 function roleSystemPrompt(roleId, sharedSystemInstruction) {
   const common = MEGA_INTENT_AND_VISUAL_RULES.join('\n') + '\n\n' + MEGA_PLUGIN_ACTION_GUIDE;
-  if (roleId === 'qa') return sharedSystemInstruction + '\n\n' + MEGA_DEVELOPER_PERSONA + '\n\n' + common + '\n\n' + QA_INSTRUCTIONS;
+  const agentContract = getAgentSystemInstructions(roleId);
+  if (roleId === 'qa') return sharedSystemInstruction + '\n\n' + MEGA_DEVELOPER_PERSONA + '\n\n' + common + '\n\n' + QA_INSTRUCTIONS + '\n\n' + agentContract;
   const role = MEGA_ROLES[roleId];
-  return sharedSystemInstruction + '\n\n' + MEGA_DEVELOPER_PERSONA + '\n\n' + common + '\n\n' + role.instructions.join('\n');
+  return sharedSystemInstruction + '\n\n' + MEGA_DEVELOPER_PERSONA + '\n\n' + common + '\n\n' + role.instructions.join('\n') + '\n\n' + agentContract;
 }
 
 function specialistMessages(roleId, sharedSystemInstruction, message, context, history) {
@@ -1402,6 +1404,7 @@ async function generateMegaResponse({
 module.exports = {
   MEGA_ROLES,
   MEGA_TIERS,
+  listAgents,
   isMegaModel,
   isPaidMegaTier,
   getMegaTier,
