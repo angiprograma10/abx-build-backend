@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities } = require('../server');
+const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities, resolveTrustProxyHops } = require('../server');
 
 test('normalizes BrickColor names without changing their intended palette', () => {
   assert.equal(normalizeBrickColor('Dark Stone Grey'), 'dark stone grey');
@@ -91,4 +91,13 @@ test('identifiers and paths reject overlong values instead of accepting truncate
 
 test('plugin capability names are validated without truncation', () => {
   assert.deepEqual(validPluginCapabilities(['create_part', 'CREATE_PART', 'BAD CAPABILITY', 'X'.repeat(81)]), ['CREATE_PART']);
+});
+
+test('trust proxy defaults to one hop on Render and remains configurable', () => {
+  assert.equal(resolveTrustProxyHops(undefined, true), 1);
+  assert.equal(resolveTrustProxyHops(undefined, false), 0);
+  assert.equal(resolveTrustProxyHops('2', true), 2);
+  assert.equal(resolveTrustProxyHops('0', true), 0);
+  assert.equal(resolveTrustProxyHops('invalid', true), 1);
+  assert.equal(resolveTrustProxyHops('99', false), 0);
 });
