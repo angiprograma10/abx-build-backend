@@ -27,7 +27,7 @@ Install the uploader dependency:
 python -m pip install -r training/huggingface-requirements.txt
 ```
 
-Set `HF_TOKEN` and `HF_DATASET_REPO` as local environment variables, then run:
+The uploader is preconfigured for `Angiblox/mega-gemini-data`. You can override it with `HF_DATASET_REPO` if needed. Set `HF_TOKEN` as a local environment variable, then run:
 
 ```bash
 python training/publish_hf_dataset.py
