@@ -663,16 +663,21 @@ function getBootstrapModelCandidates(tierId) {
     env: 'MEGA_BOOTSTRAP_MODEL',
     models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
   };
-  const primary = String(
+  // Only Gemini model IDs are accepted, including values supplied through
+  // environment variables. This prevents a stale setting from routing MEGA
+  // toward a different model family.
+  const isGeminiModelId = value => /^gemini-[a-z0-9.-]+$/i.test(String(value || '').trim());
+  const configuredPrimary = String(
     process.env[profile.env] ||
     process.env.MEGA_BOOTSTRAP_MODEL ||
-    profile.models[0] ||
-    process.env.GEMINI_MODEL
+    process.env.GEMINI_MODEL ||
+    profile.models[0]
   ).trim();
+  const primary = isGeminiModelId(configuredPrimary) ? configuredPrimary : profile.models[0];
   const configuredFallbacks = String(process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS || '')
     .split(/[;,]/)
     .map(value => value.trim())
-    .filter(Boolean);
+    .filter(isGeminiModelId);
   const fallbacks = configuredFallbacks.length ? configuredFallbacks : profile.models;
   const cacheKey = (tierId || 'default') + '|' + primary;
   const preferred = preferredBootstrapModels.get(cacheKey);
