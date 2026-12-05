@@ -24,7 +24,7 @@ test('creates a server-side script without changing jump physics', () => {
   assert.equal(result.actions.length, 1);
   assert.equal(result.actions[0].type, 'CREATE_SCRIPT');
   assert.equal(result.actions[0].location, 'ServerScriptService');
-  assert.match(result.actions[0].source, /HumanoidStateType\\.Jumping/);
+  assert.match(result.actions[0].source, /HumanoidStateType\.Jumping/);
   assert.match(result.actions[0].source, /REWARD_PER_JUMP = 5/);
   assert.match(result.actions[0].source, /StateChanged/);
   assert.doesNotMatch(result.actions[0].source, /Trampoline|BodyVelocity|JumpPower\\s*=/i);
