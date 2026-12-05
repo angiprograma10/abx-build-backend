@@ -21,6 +21,28 @@ This document separates what the backend currently validates from what has been 
 | Gameplay helpers | spawn sets, checkpoints, zones, path nodes, moving platforms, portals, collectibles, shops, quests, teams, round/currency/progression configs | These are structured action contracts, not proof that a complete gameplay system is implemented by a single action. | Unverified |
 | Project inspection and diagnostics | performance, script/UI audits, hierarchy, bounds, lighting, sound, terrain, tags, regression and capability reports | Reports require the plugin to return real Studio data. | Unverified |
 
+## Plugin handshake protocol (v1)
+
+The existing `POST /connect` endpoint remains backward-compatible with clients that send only `{ "code": "12345" }`.
+
+A plugin may additionally send:
+
+```json
+{
+  "code": "12345",
+  "pluginVersion": "10.3.1",
+  "capabilities": ["CREATE_PART", "CREATE_TREE", "CREATE_SCRIPT"]
+}
+```
+
+The backend stores a sanitized version string and up to 120 unique capability identifiers in the active session. The response includes `protocolVersion: 1`, the reported plugin version, and the number of capabilities received.
+
+Important:
+- A version stated by the user is useful project context, but it is not the same as a version reported by the running plugin.
+- A capability reported by the plugin is a declaration, not proof of successful execution.
+- This first protocol step records metadata only. It does not yet filter the action queue or certify any Studio action.
+- The plugin must be updated to send `pluginVersion` and `capabilities`; older clients continue to connect without them.
+
 ## Rules for further development
 
 1. Do not add an action name to model prompts unless it is present in the backend allow-list and has a defined validator.
