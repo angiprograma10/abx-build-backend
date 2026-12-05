@@ -47,16 +47,16 @@ test('house blueprint passes minimum architecture and visual checks', () => {
 test('complex visible models are rejected if even one piece has no explicit color', () => {
   const actions = makeHouse(); actions[0].objects[0].color = '';
   const report = analyzeActionGeometry(actions, 'Construye una casa');
-  assert.ok(report[0].issues.some(issue => issue.includes('sin color explícito')));
+  assert.ok(report[0].issues.some(issue => issue.includes('no tienen color explícito')));
 });
 
 test('complex visible models are rejected if a piece has no explicit material', () => {
   const actions = makeHouse(); actions[0].objects[0].material = '';
   const report = analyzeActionGeometry(actions, 'Construye una casa');
-  assert.ok(report[0].issues.some(issue => issue.includes('sin material explícito')));
+  assert.ok(report[0].issues.some(issue => issue.includes('no tienen material explícito')));
 });
 
 test('house request is rejected if no model blueprint is generated', () => {
-  const report = analyzeActionGeometry([], 'Construye una casa');
+  const report = analyzeActionGeometry([{ type: 'CREATE_PART' }], 'Construye una casa');
   assert.ok(report[0].issues.some(issue => issue.includes('no se generó')));
 });
