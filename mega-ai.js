@@ -1382,16 +1382,15 @@ async function generateMegaResponse({
     if (geometryDefects && !analyzeActionGeometry(finalParsed.actions, message).some(report => report.issues && report.issues.length)) break;
   }
 
-  if (geometryDefects) {
-    const remainingGeometryReport = finalParsed.actions.length
-      ? analyzeActionGeometry(finalParsed.actions, message)
-      : [{ issues: ['La revisión eliminó la construcción y no dejó un modelo 3D.'] }];
-    if (remainingGeometryReport.some(report => report.issues && report.issues.length)) {
-      const error = new Error('MEGA no pudo corregir la geometría de esta construcción con suficiente confianza. No se enviará un modelo defectuoso a Roblox Studio.');
-      error.code = 'MEGA_GEOMETRY_QUALITY_FAILED';
-      error.httpStatus = 422;
-      throw error;
-    }
+  // Always validate the final draft, including changes made by a non-geometry QA pass.
+  // Otherwise an initially valid model could be damaged by the final integration audit.
+  const finalGeometryReport = analyzeActionGeometry(finalParsed.actions, message);
+  if (finalGeometryReport.some(report => report.issues && report.issues.length)) {
+    const error = new Error('MEGA no pudo entregar una construcción geométricamente válida. No se enviará un modelo defectuoso a Roblox Studio.');
+    error.code = 'MEGA_GEOMETRY_QUALITY_FAILED';
+    error.httpStatus = 422;
+    error.geometryReport = finalGeometryReport;
+    throw error;
   }
 
   if (!Array.isArray(finalParsed.actions) || finalParsed.actions.length > actionLimit) {
