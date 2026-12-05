@@ -413,7 +413,7 @@ function isMegaModel(model) {
 }
 
 function getMegaBaseModel() {
-  return process.env.MEGA_BASE_MODEL || 'mega-base';
+  return process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 }
 
 // MEGA is Gemini-only: never route requests to a self-hosted or third-party model endpoint.
