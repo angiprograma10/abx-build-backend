@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { analyzeActionGeometry } = require('../mega-ai');
+const { analyzeActionGeometry, isComplexGeometryRequest } = require('../mega-ai');
 
 function makeHouse() {
   const objects = [];
@@ -59,4 +59,14 @@ test('complex visible models are rejected if a piece has no explicit material', 
 test('house request is rejected if no model blueprint is generated', () => {
   const report = analyzeActionGeometry([], 'Construye una casa');
   assert.ok(report[0].issues.some(issue => issue.includes('no generó ninguna acción')));
+});
+
+test('strict geometry QA is not applied to incremental edits of an existing house', () => {
+  assert.equal(isComplexGeometryRequest('Cambia el color de la casa'), false);
+  assert.equal(isComplexGeometryRequest('Añade dos ventanas a la casa'), false);
+});
+
+test('strict geometry QA remains active for a complete house build with requested details', () => {
+  assert.equal(isComplexGeometryRequest('Construye una casa moderna y añade un jardín'), true);
+  assert.equal(isComplexGeometryRequest('Quiero una casa pequeña'), true);
 });
