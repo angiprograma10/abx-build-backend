@@ -988,3 +988,58 @@ test('routes a new step-reward game through Director, gameplay, scripting, and U
     else process.env.MEGA_BOOTSTRAP_MODEL = oldModel;
   }
 });
+
+
+test('MEGA BUILD geometry audit rejects missing, zero, and malformed part dimensions', () => {
+  const makePart = (index, overrides = {}) => ({
+    name: 'Tower_Part_' + index,
+    shape: 'Block',
+    size: [2 + (index % 2), 2, 2],
+    position: [index * 2, index * 2, (index % 3) * 3],
+    rotation: [0, 0, 0],
+    color: 'Dark stone grey',
+    material: 'Concrete',
+    ...overrides
+  });
+  const valid = Array.from({ length: 8 }, (_, index) => makePart(index));
+  assert.deepEqual(mega.analyzeActionGeometry([{
+    type: 'CREATE_MODEL_BLUEPRINT',
+    name: 'Tower',
+    objects: valid
+  }], 'Construye una torre').flatMap(report => report.issues), []);
+
+  const invalid = valid.map(part => ({ ...part }));
+  invalid[0].size = [0, 2, 2];
+  invalid[1].size = [2, 'bad', 2];
+  invalid[2].position = [0, null, 0];
+  invalid[3].rotation = [0, 'sideways', 0];
+  const report = mega.analyzeActionGeometry([{
+    type: 'CREATE_MODEL_BLUEPRINT',
+    name: 'Tower',
+    objects: invalid
+  }], 'Construye una torre')[0];
+  assert.equal(report.invalidSizeParts, 2);
+  assert.equal(report.invalidPositionParts, 1);
+  assert.equal(report.invalidRotationParts, 1);
+  assert.ok(report.issues.some(issue => /dimensiones ausentes/.test(issue)));
+  assert.ok(report.issues.some(issue => /posición XYZ/.test(issue)));
+  assert.ok(report.issues.some(issue => /rotación XYZ/.test(issue)));
+});
+
+test('MEGA BUILD duplicate detection distinguishes different shapes and rotations', () => {
+  const parts = Array.from({ length: 8 }, (_, index) => ({
+    name: 'Part_' + index,
+    shape: index === 0 ? 'Block' : index === 1 ? 'Wedge' : 'Block',
+    size: [2, 2, 2],
+    position: [index * 2, index * 2, (index % 3) * 3],
+    rotation: [0, index === 1 ? 90 : 0, 0],
+    color: 'White',
+    material: 'Concrete'
+  }));
+  const report = mega.analyzeActionGeometry([{
+    type: 'CREATE_MODEL_BLUEPRINT',
+    name: 'TestModel',
+    objects: parts
+  }], 'Construye una torre')[0];
+  assert.equal(report.duplicateParts, 0);
+});
