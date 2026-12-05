@@ -1055,6 +1055,15 @@ function isComplexGeometryRequest(message) {
   return explicitCreation || (requestedObject && !editIntent);
 }
 
+function getConfiguredQaPasses({ fastSpecialist, newGameCreation, tier, isDirector, actionCount }) {
+  // MEGA BUILD receives a semantic integration review even on the fast lane.
+  // Its deterministic geometry gate catches measurable defects, while QA
+  // checks whether the structure actually satisfies the requested design.
+  if (fastSpecialist) return fastSpecialist === 'mega-build' ? 1 : 0;
+  if (newGameCreation) return 1;
+  return tier ? Math.min(2, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
+}
+
 function analyzeActionGeometry(actions, message) {
   if (!isComplexGeometryRequest(message)) return [];
   if (!Array.isArray(actions) || actions.length === 0) {
@@ -1417,11 +1426,13 @@ async function generateMegaResponse({
   let geometryDefects = geometryReport.some(report => report.issues && report.issues.length);
   // Fast builds stay single-pass when their geometry is sound. A measurable
   // spatial defect triggers one targeted repair instead of shipping a bad model.
-  const configuredQaPasses = fastSpecialist
-    ? 0
-    : newGameCreation
-      ? 1
-      : (tier ? Math.min(2, tier.qaPasses) : (isDirector && combinedActions.length ? 1 : 0));
+  const configuredQaPasses = getConfiguredQaPasses({
+    fastSpecialist,
+    newGameCreation,
+    tier,
+    isDirector,
+    actionCount: combinedActions.length
+  });
   const geometryRepairPasses = geometryDefects ? 2 : 0;
   let qaPasses = Math.max(configuredQaPasses, geometryRepairPasses);
   for (let pass = 0; pass < qaPasses && (finalParsed.actions.length || geometryDefects); pass++) {
@@ -1513,6 +1524,7 @@ module.exports = {
   getMegaStatus,
   getBootstrapModelCandidates,
   inferFastSpecialist,
+  getConfiguredQaPasses,
   isNewGameCreationRequest,
   classifyChangeMode,
   guardIncrementalActions,

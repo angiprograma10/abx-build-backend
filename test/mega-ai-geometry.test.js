@@ -72,3 +72,31 @@ test('strict geometry QA remains active for a complete house build with requeste
   assert.equal(isComplexGeometryRequest('Construye una casa moderna y añade un jardín'), true);
   assert.equal(isComplexGeometryRequest('Quiero una casa pequeña'), true);
 });
+
+test('fast-lane MEGA BUILD always receives one semantic QA review', () => {
+  const { getConfiguredQaPasses } = require('../mega-ai');
+  assert.equal(getConfiguredQaPasses({
+    fastSpecialist: 'mega-build', newGameCreation: false, tier: null,
+    isDirector: false, actionCount: 1
+  }), 1);
+});
+
+test('other fast-lane specialists keep their lightweight path', () => {
+  const { getConfiguredQaPasses } = require('../mega-ai');
+  assert.equal(getConfiguredQaPasses({
+    fastSpecialist: 'mega-scripting', newGameCreation: false, tier: null,
+    isDirector: false, actionCount: 1
+  }), 0);
+});
+
+test('multi-specialist and full-game plans retain configured QA passes', () => {
+  const { getConfiguredQaPasses } = require('../mega-ai');
+  assert.equal(getConfiguredQaPasses({
+    fastSpecialist: '', newGameCreation: true, tier: null,
+    isDirector: true, actionCount: 2
+  }), 1);
+  assert.equal(getConfiguredQaPasses({
+    fastSpecialist: '', newGameCreation: false, tier: { qaPasses: 2 },
+    isDirector: true, actionCount: 2
+  }), 2);
+});
