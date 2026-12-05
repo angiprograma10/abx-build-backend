@@ -1,0 +1,62 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { analyzeActionGeometry } = require('../mega-ai');
+
+function makeHouse() {
+  const objects = [];
+  const add = (name, position, color = 'Beige', material = 'Concrete') => {
+    objects.push({ name, shape: 'Block', size: [2, 1, 2], position, rotation: [0, 0, 0], color, material, anchored: true, canCollide: true });
+  };
+  add('Foundation_Main', [0, 0, 0], 'Dark stone grey', 'Concrete');
+  add('Wall_Front_Left', [-4, 4, -6], 'Beige', 'Brick');
+  add('Wall_Front_Right', [4, 4, -6], 'Beige', 'Brick');
+  add('Wall_Back', [0, 4, 6], 'Beige', 'Brick');
+  add('Wall_Left', [-6, 4, 0], 'Beige', 'Brick');
+  add('Wall_Right', [6, 4, 0], 'Beige', 'Brick');
+  add('Roof_Left_Slope', [-3, 9, 0], 'Dark stone grey', 'Slate');
+  add('Roof_Right_Slope', [3, 9, 0], 'Dark stone grey', 'Slate');
+  add('Door_Main', [0, 3, -6.5], 'Brown', 'Wood');
+  for (let n = 1; n <= 4; n++) {
+    add('Window_0' + n + '_Frame', [-5 + n * 2.5, 5, n % 2 ? -6.4 : 6.4], 'White', 'Wood');
+    add('Window_0' + n + '_Glass', [-5 + n * 2.5, 5, n % 2 ? -6.6 : 6.6], 'Pastel blue', 'Glass');
+  }
+  add('Porch_Floor', [0, 1, -9], 'Brown', 'WoodPlanks');
+  add('Porch_Column_01', [-3, 3, -9], 'White', 'Wood');
+  add('Porch_Column_02', [3, 3, -9], 'White', 'Wood');
+  add('Porch_Step_01', [0, 0.5, -11], 'Light stone grey', 'Concrete');
+  add('Porch_Step_02', [0, 0.25, -12], 'Light stone grey', 'Concrete');
+  for (let i = objects.length; i < 45; i++) {
+    const x = (i % 7) * 2 - 6;
+    const y = 1 + (i % 5) * 2;
+    const z = (i % 3) * 5 - 5;
+    add('Trim_Detail_' + String(i).padStart(2, '0'), [x, y, z], i % 2 ? 'Brown' : 'White', i % 2 ? 'Wood' : 'Metal');
+  }
+  return [{ type: 'CREATE_MODEL_BLUEPRINT', name: 'Test_House', parent: 'Workspace', objects }];
+}
+
+test('house blueprint passes minimum architecture and visual checks', () => {
+  const report = analyzeActionGeometry(makeHouse(), 'Construye una casa');
+  assert.equal(report.length, 1);
+  assert.deepEqual(report[0].issues, []);
+  assert.ok(report[0].partCount >= 45);
+  assert.equal(report[0].houseRoles.windowGroups, 4);
+});
+
+test('complex visible models are rejected if even one piece has no explicit color', () => {
+  const actions = makeHouse(); actions[0].objects[0].color = '';
+  const report = analyzeActionGeometry(actions, 'Construye una casa');
+  assert.ok(report[0].issues.some(issue => issue.includes('sin color explícito')));
+});
+
+test('complex visible models are rejected if a piece has no explicit material', () => {
+  const actions = makeHouse(); actions[0].objects[0].material = '';
+  const report = analyzeActionGeometry(actions, 'Construye una casa');
+  assert.ok(report[0].issues.some(issue => issue.includes('sin material explícito')));
+});
+
+test('house request is rejected if no model blueprint is generated', () => {
+  const report = analyzeActionGeometry([], 'Construye una casa');
+  assert.ok(report[0].issues.some(issue => issue.includes('no se generó')));
+});
