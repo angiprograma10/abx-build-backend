@@ -672,9 +672,10 @@ const FREE_BOOTSTRAP_MODELS = Object.freeze([
   'gemini-3.1-flash-lite'
 ]);
 const FREE_BOOTSTRAP_MODEL_SET = new Set(FREE_BOOTSTRAP_MODELS);
+const PREFERRED_BOOTSTRAP_MODEL_TTL_MS = 5 * 60 * 1000;
 const isFreeBootstrapModel = value => FREE_BOOTSTRAP_MODEL_SET.has(String(value || '').trim());
 
-function getBootstrapModelCandidates(tierId) {
+function getBootstrapModelCandidates(tierId, roleModel = '') {
   const tierDefaults = {
     'mega-lite': {
       env: 'MEGA_LITE_MODEL',
@@ -704,6 +705,7 @@ function getBootstrapModelCandidates(tierId) {
   // MEGA's free tiers must never silently route to a model outside the
   // explicitly reviewed free-model allowlist, even if Render has stale vars.
   const configuredPrimary = String(
+    roleModel ||
     process.env[profile.env] ||
     process.env.MEGA_BOOTSTRAP_MODEL ||
     process.env.GEMINI_MODEL ||
@@ -716,7 +718,11 @@ function getBootstrapModelCandidates(tierId) {
     .filter(isFreeBootstrapModel);
   const fallbacks = configuredFallbacks.length ? configuredFallbacks : profile.models;
   const cacheKey = (tierId || 'default') + '|' + primary;
-  const preferred = preferredBootstrapModels.get(cacheKey);
+  const preferredEntry = preferredBootstrapModels.get(cacheKey);
+  const preferred = preferredEntry && preferredEntry.expiresAt > Date.now()
+    ? preferredEntry.model
+    : null;
+  if (preferredEntry && !preferred) preferredBootstrapModels.delete(cacheKey);
   const candidates = [...new Set([primary, ...fallbacks].filter(Boolean))].slice(0, 5);
   const ordered = preferred && candidates.includes(preferred)
     ? [preferred, ...candidates.filter(candidate => candidate !== preferred)]
@@ -813,7 +819,10 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
       throw error;
     }
 
-    const bootstrapCandidates = getBootstrapModelCandidates(tierId);
+    const configuredRoleModel = roleId === 'qa'
+    ? (process.env.MEGA_QA_MODEL || process.env.MEGA_DIRECTOR_MODEL || '')
+    : (MEGA_ROLES[roleId] ? process.env[MEGA_ROLES[roleId].env] || '' : '');
+  const bootstrapCandidates = getBootstrapModelCandidates(tierId, configuredRoleModel);
     const models = bootstrapCandidates.models;
     let activeModel = '';
     let lastFailure = null;
@@ -885,7 +894,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
             const payload = await response.json().catch(() => ({}));
             if (response.ok) {
               activeModel = candidateModel;
-              preferredBootstrapModels.set(bootstrapCandidates.cacheKey, candidateModel);
+              preferredBootstrapModels.set(bootstrapCandidates.cacheKey, { model: candidateModel, expiresAt: Date.now() + PREFERRED_BOOTSTRAP_MODEL_TTL_MS });
               return payload?.candidates?.[0]?.content?.parts
                 ?.map(part => typeof part.text === 'string' ? part.text : '')
                 .join('') || '';
