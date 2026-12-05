@@ -21,7 +21,10 @@ jobs:
       - name: Install Hugging Face Hub client
         run: python -m pip install --upgrade "huggingface_hub>=0.34.0"
 
-      - name: Publish reviewed MEGA JSONL exports
+      - name: Export MEGA specialist registry
+        run: node training/export_agents.js
+
+      - name: Publish reviewed MEGA JSONL exports and specialist registry
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET_REPO: Angiblox/mega-gemini-data
