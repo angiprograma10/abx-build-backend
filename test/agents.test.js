@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { AGENTS, GLOBAL_VISUAL_RULE, GLOBAL_TOOLBOX_RULE, GLOBAL_ENGINEERING_PLAYBOOK, getAgent, getAgentSystemInstructions, listAgents, agents } = require('../agents');
 
 test('registers every MEGA specialist', () => {
@@ -94,6 +96,20 @@ test('the shared production standard requires fidelity, contracts and evidence s
   assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /CONTRATOS/i);
   assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /EVIDENCIA/i);
   assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /No confundas razonamiento/i);
+});
+
+test('evaluation dataset covers all eight MEGA agents with measurable criteria', () => {
+  const datasetPath = path.join(__dirname, '..', 'eval', 'mega-agent-benchmarks.json');
+  const dataset = JSON.parse(fs.readFileSync(datasetPath, 'utf8'));
+  const covered = new Set(dataset.cases.map(item => item.agent));
+  assert.equal(dataset.cases.length, 8);
+  for (const id of Object.keys(AGENTS)) assert.ok(covered.has(id), 'missing benchmark for ' + id);
+  for (const item of dataset.cases) {
+    assert.ok(item.id && item.prompt);
+    assert.ok(item.expected.length >= 3);
+    assert.ok(item.must_not.length >= 2);
+  }
+  assert.match(dataset.purpose, /no representan entrenamiento de pesos/i);
 });
 
 test('unknown agent does not silently inherit another specialist', () => {
