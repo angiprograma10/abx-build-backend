@@ -1063,19 +1063,37 @@ function inferRequiredSpecialists(message) {
 
 function buildRequiredSpecialistTasks(requiredSpecialists = [], plannedTasks = []) {
   const defaults = {
-    'mega-build': 'Construye y organiza los elementos físicos 3D pedidos, con escala, estilo, materiales y ubicación coherentes.',
-    'mega-gameplay': 'Define reglas, estados, progresión, fórmulas y criterios de aceptación de la mecánica solicitada.',
-    'mega-scripting': 'Implementa scripts Luau completos, dependencias y eventos conectados con validación segura en servidor.',
-    'mega-ui': 'Diseña y conecta la interfaz, métricas, controles y feedback necesarios para la petición.',
-    'mega-fx': 'Implementa los efectos visuales/sonoros solicitados con assets reales y presupuesto de rendimiento.'
+    'mega-build': 'Construye y organiza los elementos físicos 3D pedidos, con escala, estilo STUDS, materiales, colores y ubicación coherentes.',
+    'mega-gameplay': 'Define reglas, estados, progresión, fórmulas, contratos compartidos y criterios de aceptación de la mecánica solicitada.',
+    'mega-scripting': 'Implementa scripts Luau completos, dependencias, remotos y eventos conectados con validación segura en servidor.',
+    'mega-ui': 'Diseña y conecta la interfaz STUDS, métricas, controles, colores y feedback necesarios para la petición.',
+    'mega-fx': 'Implementa efectos visuales/sonoros coherentes con la paleta y los objetos/eventos reales, con presupuesto de rendimiento.'
   };
   const planned = Array.isArray(plannedTasks) ? plannedTasks : [];
+  const required = new Set(requiredSpecialists);
+  const baseDependencies = {
+    'mega-build': [],
+    'mega-gameplay': [],
+    'mega-scripting': required.has('mega-gameplay') ? ['mega-gameplay'] : [],
+    'mega-ui': required.has('mega-gameplay') ? ['mega-gameplay'] : [],
+    'mega-fx': [
+      ...(required.has('mega-build') ? ['mega-build'] : []),
+      ...(required.has('mega-gameplay') ? ['mega-gameplay'] : [])
+    ]
+  };
   return requiredSpecialists.map(specialist => {
     const existing = planned.find(task => task && task.specialist === specialist);
+    const plannedDependencies = existing && Array.isArray(existing.dependsOn)
+      ? existing.dependsOn.filter(id => required.has(id) && id !== specialist)
+      : [];
+    const dependsOn = [...new Set([
+      ...(baseDependencies[specialist] || []),
+      ...plannedDependencies
+    ])];
     return {
       specialist,
       task: existing && existing.task ? existing.task : defaults[specialist],
-      dependsOn: existing && Array.isArray(existing.dependsOn) ? existing.dependsOn : []
+      dependsOn
     };
   });
 }
@@ -1399,7 +1417,8 @@ async function generateMegaResponse({
           '\n\nPERFIL Y LÍMITES:\n' + (tier
             ? tier.name + ': ' + tier.instruction
             : 'Utiliza hasta cinco tareas.') +
-          '\nMáximo ' + taskLimit + ' tareas. Ordena las tareas respetando sus dependencias reales. No delegues por rutina: cada especialista debe aportar trabajo real. Devuelve un plan conciso.'
+          '\nCOBERTURA: enumera los requisitos originales R1..Rn antes de crear el plan. Asigna cada requisito a uno o varios especialistas y refleja explícitamente qué entregable lo cumple. Puedes agrupar varios requisitos del mismo dominio dentro de una tarea, pero ninguno puede omitirse. No mandes toda la petición a BUILD por ser el modelo visible ni reduzcas varias disciplinas a un solo especialista.' +
+          '\nMáximo ' + taskLimit + ' tareas. Ordena las tareas por dependencias reales y maximiza el paralelismo seguro. No delegues por rutina: cada especialista debe aportar trabajo real. Devuelve un plan conciso y completo.'
       }
     ];
     const planned = await callMegaModel({
@@ -1554,6 +1573,8 @@ async function generateMegaResponse({
   const reviewContext = [
     projectContext,
     projectBrief ? 'RESUMEN DEL PROYECTO:\n' + projectBrief : '',
+    'ESPECIALISTAS OBLIGATORIOS IDENTIFICADOS: ' + requiredSpecialists.join(', '),
+    'TAREAS ASIGNADAS POR EL DIRECTOR: ' + JSON.stringify(tasks),
     'ENTREGAS DE ESPECIALISTAS:\n' + JSON.stringify(results).slice(0, 22000),
     'Petición original: ' + message
   ].filter(Boolean).join('\n\n');
