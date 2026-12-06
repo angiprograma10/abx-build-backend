@@ -671,7 +671,7 @@ test('repairs malformed and incomplete model output before returning MEGA action
 });
 
 
-test('uses the fast lane for long single-domain builds and adds one focused QA round trip', async () => {
+test('uses the fast lane for long single-domain builds and applies the tier double-QA standard', async () => {
   const oldUrl = process.env.MEGA_INFERENCE_URL;
   const oldKey = process.env.GEMINI_API_KEY;
   const oldModel = process.env.MEGA_BOOTSTRAP_MODEL;
@@ -705,7 +705,7 @@ test('uses the fast lane for long single-domain builds and adds one focused QA r
       systemInstruction: 'Test',
       signal: undefined
     });
-    assert.equal(calls, 2, 'single-domain BUILD should skip Director but receive one QA review');
+    assert.equal(calls, 3, 'Lite 2.0 single-domain BUILD skips Director and receives two QA reviews');
     assert.equal(result.actions.length, 1);
     assert.equal(result.agentTrace[0].specialist, 'mega-build');
   } finally {
