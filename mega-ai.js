@@ -1373,7 +1373,12 @@ function getConfiguredQaPasses({ fastSpecialist, newGameCreation, integratedProg
   // Every tier receives at least its configured quality gate, including the fast lane.
   // Complex geometry can still schedule targeted repair passes independently.
   if (fastSpecialist || newGameCreation || integratedProgression) {
-    return tier ? Math.min(2, tier.qaPasses) : (fastSpecialist && ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist) ? 1 : 0);
+    return tier ? Math.min(2, tier.qaPasses) : (
+      newGameCreation || integratedProgression ||
+      (fastSpecialist && ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist))
+        ? 1
+        : 0
+    );
   }
   return tier ? Math.min(2, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
 }
