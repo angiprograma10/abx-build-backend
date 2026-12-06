@@ -1224,6 +1224,24 @@ function hasGeometryDefects(actions, message) {
   return analyzeActionGeometry(actions, message).some(report => report.issues && report.issues.length > 0);
 }
 
+function buildIntegratedProgressionTasks(plannedTasks = []) {
+  const required = [
+    { specialist: 'mega-gameplay', task: 'Define el contrato de pasos, recompensas, fórmulas, costes, multiplicadores y estados de compra.', dependsOn: [] },
+    { specialist: 'mega-scripting', task: 'Implementa leaderstats, pasos válidos, recompensas y compras seguras en servidor según el contrato de GAMEPLAY.', dependsOn: ['mega-gameplay'] },
+    // UI and SCRIPTING can work concurrently after GAMEPLAY fixes the shared data contract.
+    { specialist: 'mega-ui', task: 'Construye HUD y botón de mejora conectados al contrato de GAMEPLAY: Steps, Coins, multiplicador, próximo coste y feedback.', dependsOn: ['mega-gameplay'] }
+  ];
+  return required.map(requiredTask => {
+    const planned = Array.isArray(plannedTasks)
+      ? plannedTasks.find(task => task && task.specialist === requiredTask.specialist)
+      : null;
+    return {
+      ...requiredTask,
+      task: planned && planned.task ? planned.task : requiredTask.task
+    };
+  });
+}
+
 function fallbackSpecialists(message) {
   const text = String(message || '');
   const tasks = [];
@@ -1337,16 +1355,9 @@ async function generateMegaResponse({
     // Solo usamos fallback si el modelo no entregó una lista de tareas reconocible.
     if (!Array.isArray(plan.tasks)) tasks = fallbackSpecialists(message).slice(0, taskLimit);
     if (integratedProgression) {
-      const required = [
-        { specialist: 'mega-gameplay', task: 'Define fórmulas, estados, costes, multiplicadores y criterios de aceptación de la progresión solicitada.', dependsOn: [] },
-        { specialist: 'mega-scripting', task: 'Implementa leaderstats, pasos válidos, recompensas y compras seguras en servidor según el contrato compartido.', dependsOn: ['mega-gameplay'] },
-        { specialist: 'mega-ui', task: 'Construye y conecta HUD, botón de mejora, precio siguiente y feedback según el contrato compartido.', dependsOn: ['mega-gameplay', 'mega-scripting'] }
-      ];
-      // These three roles are mandatory for an integrated progression system.
-      // Keep the Director's richer task descriptions where it supplied them.
-      tasks = required.map(requiredTask =>
-        tasks.find(task => task.specialist === requiredTask.specialist) || requiredTask
-      );
+      // These three roles are mandatory. GAMEPLAY defines the shared contract;
+      // SCRIPTING and UI can then implement it concurrently.
+      tasks = buildIntegratedProgressionTasks(tasks);
     }
   } else if (Object.prototype.hasOwnProperty.call(MEGA_ROLES, selectedModel)) {
     tasks = [{ specialist: selectedModel, task: message, dependsOn: [] }];
@@ -1585,6 +1596,7 @@ module.exports = {
   getBootstrapModelCandidates,
   inferFastSpecialist,
   isIntegratedProgressionRequest,
+  buildIntegratedProgressionTasks,
   getConfiguredQaPasses,
   isNewGameCreationRequest,
   classifyChangeMode,
