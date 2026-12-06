@@ -1020,13 +1020,13 @@ function isNewGameCreationRequest(message) {
 }
 
 function inferRequiredSpecialists(message) {
-  const text = String(message || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const text = String(message || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const required = [];
-  const hasBuild = /\\b(casa|edificio|castillo|estadio|ciudad|torre|puente|carretera|base|arbol|animal|perro|gato|modelo|npc|mapa|escenario|terreno|obby|plataforma|estructura|construccion fisica)\\b/.test(text);
-  const hasUi = /\\b(ui|interfaz|hud|menu|tienda|boton|botones|panel|pantalla|inventario visual|barra de progreso|tarjeta)\\b/.test(text);
-  const hasFx = /\\b(vfx|efecto|particula|iluminacion|atmosfera|aura|trail|beam|sonido|musica|ambiente visual)\\b/.test(text);
-  const hasScripting = /\\b(script|scripts|luau|codigo|programar|programacion|interaccion|interacciones|leaderstats|remoteevent|remotefunction|datastore|coins?|monedas?|pasos|recompensa|compras?|guardar datos)\\b/.test(text);
-  const hasGameplay = /\\b(mecanica|reglas|progresion|economia|recompensa|ronda|niveles?|core loop|bucle de juego|sistema de juego|jugabilidad|mejora comprable)\\b/.test(text);
+  const hasBuild = /\b(casa|edificio|castillo|estadio|ciudad|torre|puente|carretera|base|arbol|animal|perro|gato|modelo|npc|mapa|escenario|terreno|obby|plataforma|estructura|construccion fisica)\b/.test(text);
+  const hasUi = /\b(ui|interfaz|hud|menu|tienda|boton|botones|panel|pantalla|inventario visual|barra de progreso|tarjeta)\b/.test(text);
+  const hasFx = /\b(vfx|efecto|particula|iluminacion|atmosfera|aura|trail|beam|sonido|musica|ambiente visual)\b/.test(text);
+  const hasScripting = /\b(script|scripts|luau|codigo|programar|programacion|interaccion|interacciones|leaderstats|remoteevent|remotefunction|datastore|coins?|monedas?|pasos|recompensa|compras?|guardar datos)\b/.test(text);
+  const hasGameplay = /\b(mecanica|reglas|progresion|economia|recompensa|ronda|niveles?|core loop|bucle de juego|sistema de juego|jugabilidad|mejora comprable)\b/.test(text);
   if (hasBuild) required.push('mega-build');
   if (hasGameplay) required.push('mega-gameplay');
   if (hasScripting) required.push('mega-scripting');
@@ -1034,9 +1034,9 @@ function inferRequiredSpecialists(message) {
   if (hasFx) required.push('mega-fx');
   // A currency/reward mechanic inherently needs gameplay rules and server code;
   // the UI specialist is required when the player must see or buy something.
-  if (hasScripting && /\\b(coins?|monedas?|recompensa|leaderstats|pasos)\\b/.test(text)) {
+  if (hasScripting && /\b(coins?|monedas?|recompensa|leaderstats|pasos)\b/.test(text)) {
     if (!required.includes('mega-gameplay')) required.push('mega-gameplay');
-    if (!required.includes('mega-ui') && /\\b(mejora|comprar|compra|hud|interfaz|boton|pasos|coins?|monedas?)\\b/.test(text)) required.push('mega-ui');
+    if (!required.includes('mega-ui') && /\b(mejora|comprar|compra|hud|interfaz|boton|pasos|coins?|monedas?)\b/.test(text)) required.push('mega-ui');
   }
   const priority = ['mega-build', 'mega-gameplay', 'mega-scripting', 'mega-ui', 'mega-fx'];
   return [...new Set(required)].sort((a, b) => priority.indexOf(a) - priority.indexOf(b)).slice(0, 5);
