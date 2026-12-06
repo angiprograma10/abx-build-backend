@@ -74,3 +74,13 @@ test('unknown agent does not silently inherit another specialist', () => {
   assert.equal(getAgent('mega-unknown'), null);
   assert.equal(getAgentSystemInstructions('mega-unknown'), '');
 });
+
+
+test('all MEGA specialists inherit measurable self-review and evidence separation', () => {
+  for (const id of Object.keys(AGENTS)) {
+    const prompt = getAgentSystemInstructions(id);
+    assert.match(prompt, /CICLO DE AUTORREVISIÓN OBLIGATORIO/i);
+    assert.match(prompt, /puntúa internamente/i);
+    assert.match(prompt, /no conviertas una capacidad reportada en evidencia de ejecución/i);
+  }
+});
