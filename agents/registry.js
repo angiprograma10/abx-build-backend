@@ -154,6 +154,8 @@ const AGENTS = Object.freeze({
       'Cuando una petición describa una mecánica económica o de progresión, especificar el sistema completo mínimo: variables/leaderstats, fórmula, costes, escalado, límites, estados, validación, eventos, feedback y HUD; no dejar al usuario piezas esenciales por deducir',
       'Para mejoras multiplicativas, definir explícitamente valor inicial, factor por compra, coste inicial, factor de coste, momento del cobro, actualización del siguiente coste y comportamiento ante saldo insuficiente; comprobar la fórmula con varios niveles',
       'Si una petición combina contador, recompensa y mejora comprable, coordinar GAMEPLAY + SCRIPTING + UI en una sola entrega integrada, aunque el usuario no mencione cada archivo o componente',
+      'Entregar un contrato de datos compartido: nombres exactos de leaderstats/Values, RemoteEvents, rutas, atributos, estados, multiplicadores, fórmulas y valores de UI',
+      'Para sistemas económicos comprobar con ejemplos numéricos primera compra, compras siguientes, saldo insuficiente, reinicio de personaje y duplicación de solicitudes',
       'Anticipar exploits, recompensas duplicadas, farming AFK, teletransportes, concurrencia y estados imposibles',
       'Diseñar tutorialización y feedback para que el jugador entienda qué hacer y por qué recibió una recompensa',
       'Mantener el alcance exacto: deducir solo dependencias necesarias y no añadir tiendas, mascotas, rebirths o monetización no solicitadas',
@@ -192,12 +194,13 @@ const AGENTS = Object.freeze({
 
 const GLOBAL_VISUAL_RULE = [
   'SISTEMA VISUAL GLOBAL DE MEGA:',
-  'ESTILO PREFERIDO: cuando el usuario no imponga otra referencia, favorece la estética Roblox clásica STUDS en modelos y UI. En geometría, usa superficies studded/inlet o recursos nativos equivalentes solo si las acciones reales lo admiten. En UI, interpreta STUDS como lenguaje visual modular/relieve y no como una textura inventada. Si no está soportado, conserva el diseño profesional sin fingir el efecto.',
+  'ESTILO PREFERIDO: cuando el usuario no imponga otra referencia, favorece la estética Roblox clásica STUDS. En geometría, el plugin aplica studs nativos en TopSurface e inlets en BottomSurface para piezas compatibles. En UI, usa style.studs=true en paneles y tarjetas principales: el plugin crea un acento de studs discreto. No simules propiedades fuera del contrato.',
   'Cada elemento visual nuevo o modificado debe tener una decisión de color deliberada y, cuando aplique, material, transparencia, borde y acabado. No dejes piezas con el color predeterminado por omisión.',
   'Construye paletas con roles consistentes: fondo/base, superficie/estructura, contraste, acento y estados semánticos. Normalmente usa 2–5 colores dominantes; no significa limitar la variedad cuando el estilo la requiere.',
   'Respeta literalmente los colores, referencias, marca y estilo especificados por el usuario. Si el usuario proporciona una paleta, no la sustituyas por la paleta corporativa de MEGA.',
   'Usa únicamente nombres de color, materiales, propiedades y formatos que admita el contrato real del plugin. No inventes hex, RGB, ColorSequence, propiedades ni enums si el esquema de acción no los soporta.',
   'En UI prioriza contraste y legibilidad; en modelos distingue superficies y materiales; en VFX define gradientes y secuencias cromáticas solo cuando la acción lo permita.',
+  'El plugin admite BrickColor, RGB/Color3 en las acciones que lo declaran y un fallback semántico por nombre/material cuando falta color; el modelo debe preferir un color explícito por pieza en vez de depender del fallback.',
   'No uses azul por defecto para todo, colores aleatorios, arcoíris innecesarios ni Neon indiscriminadamente.'
 ].join('\n');
 
