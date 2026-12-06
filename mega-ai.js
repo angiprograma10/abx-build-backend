@@ -1032,11 +1032,12 @@ function inferRequiredSpecialists(message) {
   if (hasScripting) required.push('mega-scripting');
   if (hasUi) required.push('mega-ui');
   if (hasFx) required.push('mega-fx');
-  // A currency/reward mechanic inherently needs gameplay rules and server code;
-  // the UI specialist is required when the player must see or buy something.
-  if (hasScripting && /\b(coins?|monedas?|recompensa|leaderstats|pasos)\b/.test(text)) {
+  // Do not turn every script that mentions Coins into a full team task.
+  // Only an actual purchasable progression loop requires GAMEPLAY + SCRIPTING + UI.
+  if (isIntegratedProgressionRequest(text)) {
     if (!required.includes('mega-gameplay')) required.push('mega-gameplay');
-    if (!required.includes('mega-ui') && /\b(mejora|comprar|compra|hud|interfaz|boton|pasos|coins?|monedas?)\b/.test(text)) required.push('mega-ui');
+    if (!required.includes('mega-scripting')) required.push('mega-scripting');
+    if (!required.includes('mega-ui')) required.push('mega-ui');
   }
   const priority = ['mega-build', 'mega-gameplay', 'mega-scripting', 'mega-ui', 'mega-fx'];
   return [...new Set(required)].sort((a, b) => priority.indexOf(a) - priority.indexOf(b)).slice(0, 5);
