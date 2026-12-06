@@ -2789,6 +2789,22 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         });
       }
 
+      // Remove only byte-for-byte identical action payloads. Different actions
+      // with similar names or targets are preserved for legitimate workflows.
+      if (Array.isArray(megaResult.actions)) {
+        const seenActionPayloads = new Set();
+        const beforeDeduplication = megaResult.actions.length;
+        megaResult.actions = megaResult.actions.filter(candidate => {
+          let signature;
+          try { signature = JSON.stringify(candidate); } catch (_error) { return true; }
+          if (seenActionPayloads.has(signature)) return false;
+          seenActionPayloads.add(signature);
+          return true;
+        });
+        if (megaResult.actions.length !== beforeDeduplication) {
+          console.warn('[MEGA_BACKEND_REPAIR] removed_exact_duplicate_actions', beforeDeduplication - megaResult.actions.length);
+        }
+      }
       megaResult.backendRepairAttempts = repairAttempts;
       response = { ok: true, status: 200 };
       payload = {
@@ -3070,6 +3086,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
             type: rejectedType,
             fields: providedFields
           },
+          repairAttempts: Number(payload?.megaResult?.backendRepairAttempts) || 0,
           error: 'MEGA generó una acción que el backend no aceptó (' +
             rejectedType + ', acción ' + (actionIndex + 1) +
             '). No se ejecutó ninguna parte del plan. El servidor registró los campos recibidos para corregir el contrato.'
