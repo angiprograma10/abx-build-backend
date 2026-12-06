@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isIntegratedProgressionRequest, inferFastSpecialist, buildIntegratedProgressionTasks, inferRequiredSpecialists } = require('../mega-ai');
+const { isIntegratedProgressionRequest, inferFastSpecialist, buildIntegratedProgressionTasks, inferRequiredSpecialists, buildRequiredSpecialistTasks } = require('../mega-ai');
 
 test('routes step rewards with doubling upgrades through the multi-agent director', () => {
   const request = 'Haz que por cada paso que dé gano +1 coin y puedo mejorar la cantidad de pasos que dé x2 con un coste de 5 coins cada mejora que se va duplicando';
@@ -50,4 +50,33 @@ test('routes a currency upgrade mechanic to gameplay, scripting and UI', () => {
   assert.ok(specialists.includes('mega-gameplay'));
   assert.ok(specialists.includes('mega-scripting'));
   assert.ok(specialists.includes('mega-ui'));
+});
+
+
+test('builds a staged parallel team for multi-domain requests', () => {
+  const tasks = buildRequiredSpecialistTasks([
+    'mega-build', 'mega-gameplay', 'mega-scripting', 'mega-ui', 'mega-fx'
+  ]);
+  const byId = Object.fromEntries(tasks.map(task => [task.specialist, task]));
+  assert.deepEqual(byId['mega-build'].dependsOn, []);
+  assert.deepEqual(byId['mega-gameplay'].dependsOn, []);
+  assert.deepEqual(byId['mega-scripting'].dependsOn, ['mega-gameplay']);
+  assert.deepEqual(byId['mega-ui'].dependsOn, ['mega-gameplay']);
+  assert.deepEqual(byId['mega-fx'].dependsOn, ['mega-build', 'mega-gameplay']);
+});
+
+test('retains the Director task descriptions while enforcing safe dependencies', () => {
+  const tasks = buildRequiredSpecialistTasks(
+    ['mega-gameplay', 'mega-scripting', 'mega-ui'],
+    [
+      { specialist: 'mega-gameplay', task: 'R1: fórmula y estados', dependsOn: [] },
+      { specialist: 'mega-scripting', task: 'R2: scripts', dependsOn: [] },
+      { specialist: 'mega-ui', task: 'R3: HUD', dependsOn: [] }
+    ]
+  );
+  assert.equal(tasks[0].task, 'R1: fórmula y estados');
+  assert.equal(tasks[1].task, 'R2: scripts');
+  assert.equal(tasks[2].task, 'R3: HUD');
+  assert.deepEqual(tasks[1].dependsOn, ['mega-gameplay']);
+  assert.deepEqual(tasks[2].dependsOn, ['mega-gameplay']);
 });
