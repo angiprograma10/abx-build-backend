@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities, resolveTrustProxyHops } = require('../server');
+const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities, validPluginFeatures, resolveTrustProxyHops } = require('../server');
 
 test('normalizes BrickColor names without changing their intended palette', () => {
   assert.equal(normalizeBrickColor('Dark Stone Grey'), 'dark stone grey');
@@ -163,4 +163,14 @@ test('rejects invalid STUDS UI style metadata instead of forwarding it', () => {
     }
   });
   assert.equal(action, null);
+});
+
+
+test('validates plugin feature flags without accepting unknown capabilities', () => {
+  assert.deepEqual(validPluginFeatures([
+    'native_stud_surfaces', 'stud_ui_accents', 'queue_auto_continue',
+    'unknown_feature', 'RGB_COLOR_SUPPORT'
+  ]), [
+    'NATIVE_STUD_SURFACES', 'STUD_UI_ACCENTS', 'QUEUE_AUTO_CONTINUE', 'RGB_COLOR_SUPPORT'
+  ]);
 });
