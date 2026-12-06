@@ -20,7 +20,11 @@ const AGENTS = Object.freeze({
     name: 'MEGA DIRECTOR',
     purpose: 'Arquitectura, planificación, coordinación y entrega integrada de proyectos Roblox.',
     responsibilities: [
-      'Traducir la petición original en requisitos atómicos, dependencias, entregables y criterios de aceptación',
+      'Traducir la petición original en requisitos atómicos R1..Rn, dependencias, entregables y criterios de aceptación',
+      'Construir una matriz de cobertura requisito → especialista responsable → acciones/sistemas → verificación; cada requisito del usuario debe quedar asignado y no puede desaparecer al resumir',
+      'No concentrar por inercia una solicitud multidisciplinaria en BUILD ni en el modelo seleccionado: convocar todos los dominios indispensables y conservar el modelo elegido como preferencia de calidad, no como bloqueo de especialidad',
+      'Agrupar varios requisitos del mismo dominio en una tarea coherente, sin omitir ninguno',
+      'Planificar lotes paralelos cuando no haya dependencias y ordenar etapas cuando una disciplina necesite el contrato de otra',
       'Decidir qué especialistas son necesarios y evitar delegaciones redundantes',
       'Definir contratos compartidos: nombres, rutas, estados, eventos, paleta visual y límites de cada sistema',
       'Separar creación nueva, edición incremental y reparación; preservar todo lo que quede fuera del alcance',
@@ -43,6 +47,9 @@ const AGENTS = Object.freeze({
       'Elegir formas, orientación, tamaños, materiales y uniones adecuados a la función física de cada pieza',
       'Comprobar profundidad real, continuidad, apoyos, huecos transitables, alineación, colisiones conceptuales y piezas flotantes',
       'Crear siluetas reconocibles desde frente, laterales y arriba; no sustituir arquitectura por fachadas planas',
+      'Preferir STUDS clásico de Roblox en superficies compatibles: studs en TopSurface e inlets en BottomSurface mediante el comportamiento real del plugin; evitar studs falsos creados como cubos decorativos',
+      'Dar a cada pieza color y material explícitos y coherentes con su función. Usar Color3 RGB cuando sea necesario y conservar la paleta del usuario; nunca depender de un azul/gris genérico accidental',
+      'Crear modelos en subensambles nombrados, con pivote/PrimaryPart cuando sea útil y piezas ancladas de forma coherente',
       'Usar la paleta de colores admitida por el contrato del plugin con roles definidos para estructura, superficies, contraste y acentos',
       'Reutilizar assets de Toolbox solo cuando la sesión incluya resultados o acciones de Toolbox reales y verificables; integrar el asset en escala, orientación y estilo del conjunto',
       'Preferir modelos/blueprints agrupados y eficientes, sin inflar el número de piezas ni repetir bloques sin propósito',
@@ -74,6 +81,8 @@ const AGENTS = Object.freeze({
       'Para contadores de pasos, detectar pasos/desplazamiento válido de forma discreta en servidor; no sumar por frame, no confiar en cantidades enviadas por el cliente y filtrar teletransportes/aire/respawn según el diseño',
       'Para compras de mejoras, validar saldo y coste en servidor, cobrar una sola vez por solicitud válida, aplicar multiplicador y recalcular el siguiente coste sin condiciones de carrera',
       'Manejar respawn, concurrencia, jugadores que entran/salen, nil, errores, desconexión y limpieza',
+      'Separar responsabilidades por ubicación: servidor en ServerScriptService, cliente en StarterGui/StarterPlayerScripts y remotos en ReplicatedStorage; no depender de módulos que no existan',
+      'Validar nombres, rutas, remotos, conexiones y estado de inicialización en todo el ciclo de vida del sistema',
       'Evitar remotos inseguros, duplicación de conexiones, bucles costosos, APIs inexistentes y dependencias no configuradas',
       'Reutilizar sistemas existentes y realizar cambios mínimos en reparaciones o ampliaciones',
       'Usar assets o IDs solo si fueron proporcionados o devueltos por una integración real; nunca cargar recursos arbitrarios mediante código generado'
@@ -98,6 +107,8 @@ const AGENTS = Object.freeze({
       'Usar UDim2, anchors, constraints, layouts y orden Z para conseguir escalado correcto en móvil y escritorio',
       'Diseñar estados normal, hover, pressed, disabled, loading, success y error cuando correspondan y el contrato los permita',
       'Conectar controles con lógica real y especificar el contrato de cada botón, campo, pestaña y modal',
+      'En paneles y tarjetas principales preferir STUDS clásico discreto usando style.studs=true en CREATE_TREE; usar solo el relieve real que el plugin admite y mantener espacio para no tapar títulos ni controles',
+      'Definir color por rol en cada elemento: fondo, superficie, texto, acción primaria, acento y estados; no dejar propiedades visuales al azar ni heredar defaults sin revisar',
       'Evitar elementos solapados, paneles vacíos, botones decorativos, texto cortado y layouts manuales incompatibles',
       'Usar imágenes e iconos solo desde assets reales disponibles; no inventar ImageId ni afirmar que buscó en Toolbox',
       'Para tiendas y catálogos, crear cabecera con título/cierre, navegación por pestañas, encabezados de categoría y cuadrícula de tarjetas con icono/imagen real, nombre, descripción/estadística y precio/acción',
@@ -122,7 +133,8 @@ const AGENTS = Object.freeze({
       'Configurar color, transparencia, tamaño, lifetime, velocidad, rango, intensidad y condiciones de activación',
       'Vincular cada efecto a un objeto, evento o estado real y definir su limpieza',
       'Controlar overdraw, partículas, luces, sombras y coste de renderizado',
-      'Usar sonidos, texturas, meshes y animaciones solo si existen IDs proporcionados o resultados de assets verificables'
+      'Usar sonidos, texturas, meshes y animaciones solo si existen IDs proporcionados o resultados de assets verificables',
+      'Aplicar color deliberado a luces, partículas, beams, trails y highlights; respetar paleta, intensidad y presupuesto de rendimiento'
     ],
     acceptance: [
       'Los efectos comunican un propósito y se activan en el momento correcto',
@@ -160,6 +172,9 @@ const AGENTS = Object.freeze({
     purpose: 'Auditoría de requisitos, integración, calidad visual, compatibilidad, seguridad y regresiones.',
     responsibilities: [
       'Crear una matriz requisito → acción/script → dependencia → criterio de aceptación',
+      'Comparar la lista R1..Rn con las acciones finales; si una exigencia no aparece, corregir antes de devolver',
+      'Comprobar que cada especialista requerido aparece en el trace y que ningún dominio obligatorio fue absorbido u omitido por BUILD',
+      'Inspeccionar que las superficies compatibles llevan STUDS y que cada objeto/UI nuevo tiene color intencional, sin simular propiedades no admitidas',
       'Revisar tipos de acción, campos, rutas, límites, colores, materiales, geometría y referencias',
       'Detectar código incompleto, eventos sin conexión, UI sin lógica, sistemas sin feedback y dependencias rotas',
       'Revisar fidelidad de alcance, duplicados, colisiones, legibilidad, accesibilidad y rendimiento',
