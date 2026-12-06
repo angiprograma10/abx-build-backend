@@ -132,13 +132,13 @@ const MEGA_TIERS = Object.freeze({
     priceLabel: 'GRATIS',
     requiresPaidPlan: false,
     note: 'Tareas rápidas: scripts, correcciones, ajustes y construcciones concretas.',
-    maxTasks: 2,
-    maxActions: 10,
+    maxTasks: 4,
+    maxActions: 24,
     directorTokens: 1900,
     specialistTokens: 4300,
     qaPasses: 0,
     qaTokens: 0,
-    instruction: 'Prioriza velocidad y claridad. Utiliza hasta dos especialistas, eligiendo los más relevantes. Resuelve por completo el alcance pequeño solicitado; no añadas sistemas o decoración que no aporten.'
+    instruction: 'Prioriza velocidad y claridad. Utiliza hasta tres especialistas cuando la petición cruce disciplinas. Resuelve por completo el alcance solicitado; no añadas sistemas o decoración que no aporten.'
   }),
   'mega-lite-2': Object.freeze({
     id: 'mega-lite-2',
@@ -153,7 +153,7 @@ const MEGA_TIERS = Object.freeze({
     specialistTokens: 6000,
     qaPasses: 1,
     qaTokens: 4200,
-    instruction: 'Planifica trabajos medianos. Coordina hasta tres especialistas según dependencias. Incluye una revisión final de coherencia de acciones, rutas, geometría y comportamiento.'
+    instruction: 'Planifica trabajos medianos. Coordina hasta cuatro especialistas según dependencias. Incluye una revisión final de coherencia de acciones, rutas, geometría y comportamiento.'
   }),
   'mega-lite-3-5': Object.freeze({
     id: 'mega-lite-3-5',
@@ -163,7 +163,7 @@ const MEGA_TIERS = Object.freeze({
     requiresPaidPlan: false,
     note: 'Proyectos importantes con varios especialistas y revisión técnica.',
     maxTasks: 5,
-    maxActions: 28,
+    maxActions: 30,
     directorTokens: 3200,
     specialistTokens: 7800,
     qaPasses: 1,
@@ -635,7 +635,9 @@ async function requestStructuredOutput({ messages, roleId, invoke }) {
 
 function normalizeHistory(history) {
   if (!Array.isArray(history)) return [];
-  return history.slice(-8).map(item => {
+  // Preserve a wider recent conversation window so MEGA can assimilate decisions,
+  // names and corrections without replaying the entire chat payload.
+  return history.slice(-12).map(item => {
     const role = item && (item.role === 'model' || item.role === 'assistant') ? 'assistant' : 'user';
     const content = Array.isArray(item && item.parts)
       ? item.parts.map(part => part && typeof part.text === 'string' ? part.text : '').join('\n')
@@ -1017,6 +1019,47 @@ function isNewGameCreationRequest(message) {
   return hasGame && hasCreateVerb && classifyChangeMode(text) === 'CREATE';
 }
 
+function inferRequiredSpecialists(message) {
+  const text = String(message || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const required = [];
+  const hasBuild = /\\b(casa|edificio|castillo|estadio|ciudad|torre|puente|carretera|arbol|animal|perro|gato|modelo|npc|mapa|escenario|terreno|obby|plataforma|estructura|construccion fisica)\\b/.test(text);
+  const hasUi = /\\b(ui|interfaz|hud|menu|tienda|boton|botones|panel|pantalla|inventario visual|barra de progreso|tarjeta)\\b/.test(text);
+  const hasFx = /\\b(vfx|efecto|particula|iluminacion|atmosfera|aura|trail|beam|sonido|musica|ambiente visual)\\b/.test(text);
+  const hasScripting = /\\b(script|scripts|luau|codigo|programar|programacion|leaderstats|remoteevent|remotefunction|datastore|coins?|monedas?|pasos|recompensa|compras?|guardar datos)\\b/.test(text);
+  const hasGameplay = /\\b(mecanica|reglas|progresion|economia|recompensa|ronda|niveles?|core loop|bucle de juego|sistema de juego|jugabilidad|mejora comprable)\\b/.test(text);
+  if (hasBuild) required.push('mega-build');
+  if (hasGameplay) required.push('mega-gameplay');
+  if (hasScripting) required.push('mega-scripting');
+  if (hasUi) required.push('mega-ui');
+  if (hasFx) required.push('mega-fx');
+  // A currency/reward mechanic inherently needs gameplay rules and server code;
+  // the UI specialist is required when the player must see or buy something.
+  if (hasScripting && /\\b(coins?|monedas?|recompensa|leaderstats|pasos)\\b/.test(text)) {
+    if (!required.includes('mega-gameplay')) required.push('mega-gameplay');
+    if (!required.includes('mega-ui') && /\\b(mejora|comprar|compra|hud|interfaz|boton|pasos|coins?|monedas?)\\b/.test(text)) required.push('mega-ui');
+  }
+  return [...new Set(required)].slice(0, 5);
+}
+
+function buildRequiredSpecialistTasks(requiredSpecialists = [], plannedTasks = []) {
+  const defaults = {
+    'mega-build': 'Construye y organiza los elementos físicos 3D pedidos, con escala, estilo, materiales y ubicación coherentes.',
+    'mega-gameplay': 'Define reglas, estados, progresión, fórmulas y criterios de aceptación de la mecánica solicitada.',
+    'mega-scripting': 'Implementa scripts Luau completos, dependencias y eventos conectados con validación segura en servidor.',
+    'mega-ui': 'Diseña y conecta la interfaz, métricas, controles y feedback necesarios para la petición.',
+    'mega-fx': 'Implementa los efectos visuales/sonoros solicitados con assets reales y presupuesto de rendimiento.'
+  };
+  const planned = Array.isArray(plannedTasks) ? plannedTasks : [];
+  return requiredSpecialists.map(specialist => {
+    const existing = planned.find(task => task && task.specialist === specialist);
+    return {
+      specialist,
+      task: existing && existing.task ? existing.task : defaults[specialist],
+      dependsOn: existing && Array.isArray(existing.dependsOn) ? existing.dependsOn : []
+    };
+  });
+}
+
 function isIntegratedProgressionRequest(message) {
   const text = String(message || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const hasRewardOrCurrency = /\b(coins?|monedas?|dinero|puntos?|recompensa)\b/.test(text);
@@ -1288,14 +1331,21 @@ async function generateMegaResponse({
   const tier = getMegaTier(selectedModel);
   const newGameCreation = isNewGameCreationRequest(message);
   const integratedProgression = isIntegratedProgressionRequest(message);
-  const fastSpecialist = tier && buildMode !== 'full-game'
+  const requiredSpecialists = inferRequiredSpecialists(message);
+  const multiDomainRequest = requiredSpecialists.length >= 2;
+  const fastSpecialist = tier && buildMode !== 'full-game' && !multiDomainRequest
     ? inferFastSpecialist(message)
     : '';
+  // Even a specialist-selected MEGA model must hand cross-discipline requests
+  // to the Director; the chosen model is a quality preference, not a role lock.
   const isDirector = selectedModel === 'mega-director' ||
     buildMode === 'full-game' ||
+    multiDomainRequest ||
     (Boolean(tier) && !fastSpecialist);
   const actionLimit = tier ? Math.min(maxActions, Math.max(tier.maxActions, (newGameCreation || integratedProgression) ? 16 : tier.maxActions)) : maxActions;
-  const taskLimit = tier ? Math.max(tier.maxTasks, newGameCreation ? 4 : (integratedProgression ? 3 : tier.maxTasks)) : 5;
+  const taskLimit = Math.min(5, tier
+    ? Math.max(tier.maxTasks, newGameCreation ? 4 : (integratedProgression ? 3 : requiredSpecialists.length))
+    : 5);
   const tierSystemInstruction = (tier
     ? systemInstruction + '\n\nPERFIL DE BOT ' + tier.name.toUpperCase() + ':\n' +
       tier.instruction + '\nLímite de especialistas coordinados: ' + taskLimit +
@@ -1358,6 +1408,10 @@ async function generateMegaResponse({
       // These three roles are mandatory. GAMEPLAY defines the shared contract;
       // SCRIPTING and UI can then implement it concurrently.
       tasks = buildIntegratedProgressionTasks(tasks);
+    } else if (multiDomainRequest) {
+      // The Director may under-select or mislabel a role. Restore coverage for
+      // every detected discipline while keeping the Director's richer task text.
+      tasks = buildRequiredSpecialistTasks(requiredSpecialists, tasks);
     }
   } else if (Object.prototype.hasOwnProperty.call(MEGA_ROLES, selectedModel)) {
     tasks = [{ specialist: selectedModel, task: message, dependsOn: [] }];
@@ -1597,6 +1651,8 @@ module.exports = {
   inferFastSpecialist,
   isIntegratedProgressionRequest,
   buildIntegratedProgressionTasks,
+  inferRequiredSpecialists,
+  buildRequiredSpecialistTasks,
   getConfiguredQaPasses,
   isNewGameCreationRequest,
   classifyChangeMode,
