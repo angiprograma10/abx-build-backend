@@ -94,7 +94,7 @@ test('routes MEGA Lite through the director and coordinates the selected special
   const requests = [];
   global.fetch = async (_url, options) => {
     requests.push(JSON.parse(options.body));
-    const next = responses.shift();
+    const next = responses.shift() || { reply: 'Respuesta de respaldo del especialista.', actions: [] };
     return {
       ok: true,
       status: 200,
