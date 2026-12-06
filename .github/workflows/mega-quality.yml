@@ -39,5 +39,8 @@ jobs:
       - name: Compile MEGA dataset and inference scripts
         run: python -m py_compile training/validate_dataset.py training/prepare_sft.py training/train_lora.py training/prepare_gemini_dataset.py training/publish_hf_dataset.py mega-hf-space/app.py
 
+      - name: Validate MEGA dataset schema JSON
+        run: python -m json.tool training/dataset.schema.json > /dev/null
+
       - name: Validate original MEGA examples
         run: python training/validate_dataset.py training/mega-build-pilot.jsonl
