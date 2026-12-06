@@ -28,8 +28,13 @@ def load_jsonl(path: Path):
             row = json.loads(raw)
             if row.get("verified") is not True:
                 continue
-            if not isinstance(row.get("specialist"), str) or not isinstance(row.get("messages"), list):
-                raise ValueError(f"Invalid SFT row on line {line_no}.")
+            if (
+                not isinstance(row.get("specialist"), str)
+                or not isinstance(row.get("messages"), list)
+                or not isinstance(row.get("license"), str)
+                or not row.get("license", "").strip()
+            ):
+                raise ValueError(f"Invalid SFT row or missing provenance on line {line_no}.")
             rows.append(row)
     return rows
 
