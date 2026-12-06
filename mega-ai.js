@@ -1032,6 +1032,13 @@ function inferRequiredSpecialists(message) {
   if (hasScripting) required.push('mega-scripting');
   if (hasUi) required.push('mega-ui');
   if (hasFx) required.push('mega-fx');
+  // A new playable experience always needs a world, rules, server behavior and
+  // player-facing UI, even if the user only describes the central mechanic.
+  if (isNewGameCreationRequest(text)) {
+    for (const specialist of ['mega-build', 'mega-gameplay', 'mega-scripting', 'mega-ui']) {
+      if (!required.includes(specialist)) required.push(specialist);
+    }
+  }
   // Do not turn every script that mentions Coins into a full team task.
   // Only an actual purchasable progression loop requires GAMEPLAY + SCRIPTING + UI.
   if (isIntegratedProgressionRequest(text)) {
