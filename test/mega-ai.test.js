@@ -124,7 +124,7 @@ test('routes MEGA Lite through the director and coordinates the selected special
       result.agentTrace.map(agent => agent.specialist),
       ['mega-build', 'mega-scripting']
     );
-    assert.match(requests[0].contents.at(-1).parts[0].text, /Máximo 2 tareas/);
+    assert.match(requests[0].contents.at(-1).parts[0].text, /Máximo 3 tareas/);
     assert.deepEqual(result.actions, []);
   } finally {
     global.fetch = oldFetch;
