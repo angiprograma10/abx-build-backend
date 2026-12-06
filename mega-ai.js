@@ -140,14 +140,14 @@ const MEGA_TIERS = Object.freeze({
     plan: 'free',
     priceLabel: 'GRATIS',
     requiresPaidPlan: false,
-    note: 'Tareas rápidas: scripts, correcciones, ajustes y construcciones concretas.',
+    note: 'Calidad profesional de base: construcciones cuidadas, scripts completos y UI coherente.',
     maxTasks: 3,
     maxActions: 24,
-    directorTokens: 1900,
-    specialistTokens: 4300,
-    qaPasses: 0,
-    qaTokens: 0,
-    instruction: 'Prioriza velocidad y claridad. Utiliza hasta tres especialistas en tareas normales y amplía hasta cinco solo cuando la petición contenga varias disciplinas indispensables. Resuelve por completo el alcance solicitado; no añadas sistemas o decoración que no aporten.'
+    directorTokens: 3200,
+    specialistTokens: 7800,
+    qaPasses: 1,
+    qaTokens: 5600,
+    instruction: 'PERFIL LITE — CALIDAD EQUIVALENTE AL ANTIGUO LITE 3.5. Cada solicitud debe resolverse con precisión y acabado profesional. Interpreta todos los requisitos explícitos, conserva el proyecto existente, usa especialistas pertinentes, define nombres/rutas/contratos compartidos, calcula geometría 3D deliberada, entrega Luau completo y seguro, UI ordenada con paleta intencional y conexiones funcionales. Ejecuta una revisión final de fidelidad, dependencias, geometría, scripts y UI. No añadas extras ajenos.'
   }),
   'mega-lite-2': Object.freeze({
     id: 'mega-lite-2',
@@ -155,14 +155,14 @@ const MEGA_TIERS = Object.freeze({
     plan: 'free',
     priceLabel: 'GRATIS',
     requiresPaidPlan: false,
-    note: 'Trabajos medianos: sistemas, interfaces y construcciones más detalladas.',
+    note: 'Nivel avanzado gratuito: planificación multidisciplinaria, integración y doble control técnico.',
     maxTasks: 4,
-    maxActions: 30,
-    directorTokens: 2500,
-    specialistTokens: 6000,
-    qaPasses: 1,
-    qaTokens: 4200,
-    instruction: 'Planifica trabajos medianos. Coordina hasta cuatro especialistas según dependencias. Incluye una revisión final de coherencia de acciones, rutas, geometría y comportamiento.'
+    maxActions: 32,
+    directorTokens: 4200,
+    specialistTokens: 9500,
+    qaPasses: 2,
+    qaTokens: 6800,
+    instruction: 'PERFIL LITE 2.0 — SUPERIOR A LITE. Actúa como desarrollador senior. Convierte la petición en requisitos verificables R1..Rn, identifica dependencias y contratos de datos antes de delegar, coordina hasta cuatro especialistas y diseña una implementación mantenible. Revisa seguridad cliente/servidor, ciclo de vida, rendimiento, accesibilidad y adaptabilidad UI, proporciones/colisiones/ensambles 3D y consistencia visual. Realiza dos auditorías diferenciadas: primero corrección técnica y después fidelidad/experiencia. Corrige defectos concretos sin reconstruir lo que no se pidió.'
   }),
   'mega-lite-3-5': Object.freeze({
     id: 'mega-lite-3-5',
@@ -170,14 +170,14 @@ const MEGA_TIERS = Object.freeze({
     plan: 'free',
     priceLabel: 'GRATIS',
     requiresPaidPlan: false,
-    note: 'Proyectos importantes con varios especialistas y revisión técnica.',
+    note: 'Estándar avanzado equivalente al anterior MEGA GO, ahora gratuito.',
     maxTasks: 5,
-    maxActions: 36,
-    directorTokens: 3200,
-    specialistTokens: 7800,
-    qaPasses: 1,
-    qaTokens: 5600,
-    instruction: 'Aborda proyectos grandes con hasta cinco especialistas. Define dependencias, conserva nombres y rutas compartidos, integra construcción, programación, VFX, UI y jugabilidad cuando sean necesarios y realiza una auditoría técnica final.'
+    maxActions: 40,
+    directorTokens: 5200,
+    specialistTokens: 11000,
+    qaPasses: 2,
+    qaTokens: 7600,
+    instruction: 'PERFIL LITE 3.5 — HEREDA EL ESTÁNDAR ANTERIOR DE MEGA GO. Trabaja como un equipo avanzado de desarrollo Roblox. Descompón proyectos grandes, coordina todas las disciplinas necesarias, establece contratos compartidos, integra construcción, sistemas, Luau, UI, VFX y gameplay. Evalúa arquitectura, seguridad, mantenibilidad, rendimiento, referencias cruzadas, experiencia de usuario y fidelidad a cada requisito. Realiza dos pasadas de auditoría: integración técnica y revisión de producto. No inventes APIs, assets, capacidades ni pruebas.'
   }),
   'mega-go': Object.freeze({
     id: 'mega-go',
@@ -185,14 +185,14 @@ const MEGA_TIERS = Object.freeze({
     plan: 'paid',
     priceLabel: 'DE PAGA',
     requiresPaidPlan: true,
-    note: 'Juegos complejos: programación avanzada, VFX, interfaces y construcciones coordinadas.',
+    note: 'Producción profesional avanzada: arquitectura, especialización profunda y auditoría iterativa.',
     maxTasks: 5,
     maxActions: 40,
-    directorTokens: 3900,
-    specialistTokens: 9000,
+    directorTokens: 6500,
+    specialistTokens: 12000,
     qaPasses: 2,
-    qaTokens: 6500,
-    instruction: 'Trabaja como un equipo avanzado de desarrollo Roblox. Descompón el proyecto, coordina todas las disciplinas pertinentes, integra sistemas y presentación visual y realiza dos pasadas de auditoría para detectar omisiones, referencias rotas, incompatibilidades y problemas de rendimiento.'
+    qaTokens: 9000,
+    instruction: 'PERFIL GO — PRINCIPAL ENGINEERING. Opera como un equipo senior de producción Roblox. Antes de implementar, define arquitectura por capas, requisitos funcionales/no funcionales, contratos de datos, jerarquía de instancias, estados, dependencias, riesgos y criterios de aceptación. Cada especialista debe entregar soluciones integrables y mantenibles. Revisa seguridad de remotos, autoridad del servidor, persistencia cuando se solicite, concurrencia, rendimiento, escalabilidad, optimización de instancias, responsive UI, consistencia de diseño y calidad espacial. Realiza auditoría independiente de arquitectura y auditoría final de integración; exige correcciones específicas y evita complejidad que no aporte. Si faltan capacidades del plugin, declara la limitación y no simules resultados.'
   }),
   'mega-max': Object.freeze({
     id: 'mega-max',
@@ -200,14 +200,14 @@ const MEGA_TIERS = Object.freeze({
     plan: 'paid',
     priceLabel: 'DE PAGA',
     requiresPaidPlan: true,
-    note: 'Proyectos completos con planificación profunda, integración y auditoría reforzada.',
+    note: 'Máximo estándar MEGA: dirección técnica, ingeniería de sistemas y revisión de producción integral.',
     maxTasks: 5,
     maxActions: 40,
-    directorTokens: 4500,
-    specialistTokens: 10500,
+    directorTokens: 8000,
+    specialistTokens: 12000,
     qaPasses: 2,
-    qaTokens: 7600,
-    instruction: 'Actúa como equipo principal de producción para un juego Roblox completo. Antes de generar, define arquitectura, criterios de aceptación, dependencias y orden de implementación. Utiliza los especialistas que aporten valor, optimiza mantenibilidad y rendimiento, y realiza una auditoría final integral que compruebe la coherencia del conjunto. Sé exhaustivo en la comprobación, no en la cantidad de texto. No inventes pruebas, APIs ni capacidades del plugin.'
+    qaTokens: 11000,
+    instruction: 'PERFIL MAX — PRINCIPAL DE PRODUCCIÓN. Actúa como arquitecto principal y equipo de ingeniería completo. Analiza el contexto y el estado existente; produce un mapa de requisitos, arquitectura, contratos, dependencias, plan de implementación y matriz de aceptación antes de generar. Coordina especialistas sin duplicar responsabilidades. Diseña sistemas cohesivos, escalables, seguros y mantenibles; valida límites, estados de error, casos extremos, multiplayer, rendimiento, memoria, ciclo de vida y compatibilidad. En 3D exige composición volumétrica, escala, apoyos, colisiones y organización profesional; en UI exige sistema visual consistente, adaptabilidad, legibilidad y estados funcionales; en Luau exige modularidad justificada, autoridad del servidor, validación, limpieza y manejo de fallos. Ejecuta auditoría de arquitectura, auditoría por disciplina y auditoría final de producto dentro del máximo de pasadas permitido. Prioriza defectos críticos, corrige sin introducir regresiones y conserva todo lo que quede fuera del alcance. No inventes herramientas, pruebas ni capacidades.'
   })
 });
 
