@@ -1417,6 +1417,7 @@ async function generateMegaResponse({
       // These three roles are mandatory. GAMEPLAY defines the shared contract;
       // SCRIPTING and UI can then implement it concurrently.
       tasks = buildIntegratedProgressionTasks(tasks);
+      if (newGameCreation) tasks = buildRequiredSpecialistTasks(requiredSpecialists, tasks);
     } else if (multiDomainRequest) {
       // The Director may under-select or mislabel a role. Restore coverage for
       // every detected discipline while keeping the Director's richer task text.
