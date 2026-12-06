@@ -1283,7 +1283,8 @@ async function generateMegaResponse({
       tier.instruction + '\nLímite de especialistas coordinados: ' + taskLimit +
       '. Límite de acciones del plan: ' + actionLimit +
       '. Prioriza una entrega completa y concreta, con explicaciones breves. Todas las especialidades MEGA están disponibles internamente; selecciona solo las que realmente aporten. Exige criterios de aceptación verificables, conserva un contrato compartido de nombres y rutas, y revisa la coherencia antes de devolver el resultado.' +
-      (newGameCreation ? '\nEn esta creación de juego puedes coordinar hasta cuatro especialistas y 16 acciones para entregar el ciclo funcional con su HUD; no lo reduzcas a un único script.' : '')
+      (newGameCreation ? '\nEn esta creación de juego puedes coordinar hasta cuatro especialistas y 16 acciones para entregar el ciclo funcional con su HUD; no lo reduzcas a un único script.' : '') +
+      (integratedProgression ? '\nEn este sistema de progreso/economía coordina como mínimo GAMEPLAY, SCRIPTING y UI, con al menos 3 especialistas y 16 acciones disponibles incluso en los niveles Lite. No lo envíes al carril rápido de un solo especialista.' : '')
     : systemInstruction) + '\n\n' + MEGA_CHANGE_MODE_RULES + '\n\n' + changeModeDirective(changeMode);
 
   let tasks;
@@ -1306,7 +1307,7 @@ async function generateMegaResponse({
           '\n\nMODO:\n' + (buildMode === 'full-game'
             ? 'Juego completo: reúne las especialidades necesarias para un MVP coherente.'
             : 'Utiliza solamente las especialidades necesarias.') +
-          '\n\nINTELIGENCIA DE JUEGO: si la petición crea un juego con una mecánica de progreso/recompensa, considera HUD y feedback para las métricas que el jugador necesita entender; no te limites a generar el script central. Para añadir o corregir, conserva lo existente y no reconstruyas.' +
+          '\n\nINTELIGENCIA DE JUEGO: si la petición crea un juego con una mecánica de progreso/recompensa, considera HUD y feedback para las métricas que el jugador necesita entender; no te limites a generar el script central. Para sistemas de economía con mejoras, asigna GAMEPLAY, SCRIPTING y UI aunque no se mencione explícitamente la interfaz. Para añadir o corregir, conserva lo existente y no reconstruyas.' +
           '\n\nPERFIL Y LÍMITES:\n' + (tier
             ? tier.name + ': ' + tier.instruction
             : 'Utiliza hasta cinco tareas.') +
@@ -1341,10 +1342,11 @@ async function generateMegaResponse({
         { specialist: 'mega-scripting', task: 'Implementa leaderstats, pasos válidos, recompensas y compras seguras en servidor según el contrato compartido.', dependsOn: ['mega-gameplay'] },
         { specialist: 'mega-ui', task: 'Construye y conecta HUD, botón de mejora, precio siguiente y feedback según el contrato compartido.', dependsOn: ['mega-gameplay', 'mega-scripting'] }
       ];
-      for (const requiredTask of required) {
-        if (!tasks.some(task => task.specialist === requiredTask.specialist)) tasks.push(requiredTask);
-      }
-      tasks = tasks.slice(0, Math.max(taskLimit, 3));
+      // These three roles are mandatory for an integrated progression system.
+      // Keep the Director's richer task descriptions where it supplied them.
+      tasks = required.map(requiredTask =>
+        tasks.find(task => task.specialist === requiredTask.specialist) || requiredTask
+      );
     }
   } else if (Object.prototype.hasOwnProperty.call(MEGA_ROLES, selectedModel)) {
     tasks = [{ specialist: selectedModel, task: message, dependsOn: [] }];
