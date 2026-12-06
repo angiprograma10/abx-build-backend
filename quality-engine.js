@@ -109,6 +109,9 @@ function inspectPartGeometry(parts) {
 
   return {
     metrics: {
+      invalidPositionParts,
+      invalidSizeParts,
+      invalidRotationParts,
       duplicateNames,
       duplicateGeometry,
       outOfBoundsParts,
