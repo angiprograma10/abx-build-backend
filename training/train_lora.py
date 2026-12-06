@@ -63,19 +63,65 @@ def main() -> None:
         tokenizer.pad_token = tokenizer.eos_token
 
     def tokenize_row(row):
-        text = tokenizer.apply_chat_template(
-            row["messages"],
-            tokenize=False,
+        messages = row["messages"]
+        input_ids = tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
             add_generation_prompt=False,
         )
-        encoded = tokenizer(
-            text,
-            truncation=True,
-            max_length=args.max_seq_length,
-            add_special_tokens=False,
-        )
-        encoded["labels"] = list(encoded["input_ids"])
-        return encoded
+        if hasattr(input_ids, "input_ids"):
+            input_ids = input_ids.input_ids
+        input_ids = list(input_ids)
+        labels = [-100] * len(input_ids)
+
+        # Learn from MEGA's verified assistant answers, not from user prompts
+        # or system instructions. Each assistant answer includes its end marker.
+        for index, message in enumerate(messages):
+            if message.get("role") != "assistant":
+                continue
+
+            prefix_ids = tokenizer.apply_chat_template(
+                messages[:index],
+                tokenize=True,
+                add_generation_prompt=True,
+            )
+            completed_ids = tokenizer.apply_chat_template(
+                messages[:index + 1],
+                tokenize=True,
+                add_generation_prompt=False,
+            )
+            if hasattr(prefix_ids, "input_ids"):
+                prefix_ids = prefix_ids.input_ids
+            if hasattr(completed_ids, "input_ids"):
+                completed_ids = completed_ids.input_ids
+            prefix_ids = list(prefix_ids)
+            completed_ids = list(completed_ids)
+
+            start = len(prefix_ids)
+            end = len(completed_ids)
+            if input_ids[:end] != completed_ids:
+                raise ValueError(
+                    "The tokenizer chat template changed across assistant-turn boundaries. "
+                    "Use a model tokenizer with a stable chat template."
+                )
+            if end <= start:
+                raise ValueError("Empty assistant completion in a training example.")
+            labels[start:end] = input_ids[start:end]
+
+        if not any(token != -100 for token in labels):
+            raise ValueError("No assistant target tokens found in a verified training example.")
+
+        # Keep the most recent portion so a long request does not truncate the
+        # assistant completion at the right edge.
+        if len(input_ids) > args.max_seq_length:
+            input_ids = input_ids[-args.max_seq_length:]
+            labels = labels[-args.max_seq_length:]
+
+        return {
+            "input_ids": input_ids,
+            "attention_mask": [1] * len(input_ids),
+            "labels": labels,
+        }
 
     tokenized = dataset.map(
         tokenize_row,
