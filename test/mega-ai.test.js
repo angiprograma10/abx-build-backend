@@ -58,6 +58,11 @@ test('publishes five MEGA specialists and hides internal inference credentials',
     assert.ok(mega.getMegaTier('mega-lite').specialistTokens > 3000);
     assert.ok(mega.getMegaTier('mega-lite-2').specialistTokens > 4200);
     assert.ok(mega.getMegaTier('mega-lite-3-5').specialistTokens > 5600);
+    assert.equal(mega.getMegaTier('mega-lite').maxActions, 24);
+    assert.equal(mega.getMegaTier('mega-lite-2').maxActions, 30);
+    assert.equal(mega.getMegaTier('mega-lite-3-5').maxActions, 36);
+    assert.equal(mega.getMegaTier('mega-go').maxActions, 40);
+    assert.equal(mega.getMegaTier('mega-max').maxActions, 40);
     assert.equal(catalog.some(model => model.id === 'mega-director'), false);
     assert.equal(mega.isMegaModel('mega-director'), true, 'Director remains available internally');
     assert.equal(JSON.stringify(status).includes('test-secret-that-must-not-be-returned'), false);
