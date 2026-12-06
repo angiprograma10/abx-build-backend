@@ -1628,7 +1628,9 @@ async function generateMegaResponse({
         task: task.task,
         reply: typeof generated.parsed.reply === 'string' ? generated.parsed.reply.slice(0, 1000) : '',
         actions: Array.isArray(generated.parsed.actions) ? generated.parsed.actions : [],
-        model: generated.model
+        model: generated.model,
+        provider: generated.provider || 'unknown',
+        fallbackUsed: Boolean(generated.fallbackUsed)
       };
     }));
 
@@ -1773,8 +1775,16 @@ async function generateMegaResponse({
     agentTrace: results.map(result => ({
       specialist: result.specialist,
       model: result.model,
+      provider: result.provider,
+      fallbackUsed: result.fallbackUsed,
       actionCount: result.actions.length
-    }))
+    })),
+    inference: {
+      providers: [...new Set(results.map(result => result.provider))],
+      usedTemporaryGeminiFallback: results.some(result => result.fallbackUsed),
+      specialistsOnOwnEngine: results.filter(result => result.provider === 'mega-own-endpoint').length,
+      specialistsOnHuggingFace: results.filter(result => result.provider === 'huggingface-inference-providers').length
+    }
   };
 }
 
