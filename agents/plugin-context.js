@@ -35,6 +35,7 @@ function buildPluginCapabilityContext(plugin = {}) {
   if (features.includes('RGB_COLOR_SUPPORT')) lines.push('El plugin admite colores RGB [r,g,b] 0..255 en los contratos que admiten Color3.');
   if (features.includes('QUEUE_AUTO_CONTINUE') && features.includes('QUEUE_PROGRESS_UI')) lines.push('La cola de acciones avanza automáticamente tras aceptar/rechazar cada acción y muestra el progreso restante. Mantén la confirmación manual antes de aplicar cada acción.');
   if (features.includes('ACTION_RESULT_MEMORY')) lines.push('Los reportes de acciones aplicadas/fallidas/rechazadas se guardan en memoria de sesión con resumen estructural; no dependas de código fuente enviado desde Studio.');
+  if (features.includes('BUILD_QUALITY_AUDIT')) lines.push('AUDIT_BUILD_QUALITY está disponible como inspección estructural de solo lectura: úsala antes/después de construcciones grandes cuando aporte valor. Interpreta sus métricas como indicios estáticos, no como prueba de Play Test ni como permiso para modificar objetos automáticamente.');
   lines.push('Estas capacidades no amplían por sí mismas la lista de tipos de acción aceptados por el backend; nunca inventes acciones para cubrir una operación ausente.');
   return lines.join('\n');
 }

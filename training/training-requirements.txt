@@ -1,0 +1,7 @@
+# Install a CUDA-compatible PyTorch build separately when required by the target GPU.
+torch>=2.8.0
+transformers>=4.48.0
+datasets>=3.0.0
+peft>=0.14.0
+accelerate>=1.0.0
+safetensors>=0.4.5

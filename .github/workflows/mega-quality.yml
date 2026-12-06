@@ -1,0 +1,51 @@
+name: MEGA backend quality gates
+
+on:
+  push:
+    branches:
+      - main
+      - "mega/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check JavaScript syntax and run backend tests
+        run: npm run check
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify Gradio Server API used by the MEGA Space
+        run: |
+          python -m pip install --disable-pip-version-check "gradio==6.33.0"
+          python -c "from gradio import Server; app = Server(); assert callable(app.api); print('Gradio Server API ready')"
+
+      - name: Compile MEGA dataset and inference scripts
+        run: python -m py_compile training/validate_dataset.py training/prepare_sft.py training/train_lora.py training/prepare_gemini_dataset.py training/publish_hf_dataset.py mega-hf-space/app.py
+
+      - name: Validate MEGA dataset schema JSON
+        run: python -m json.tool training/dataset.schema.json > /dev/null
+
+      - name: Validate original MEGA examples
+        run: python training/validate_dataset.py training/mega-build-pilot.jsonl

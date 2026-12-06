@@ -54,13 +54,18 @@ test('publishes five MEGA specialists and hides internal inference credentials',
     assert.equal(mega.isPaidMegaTier('mega-go'), true);
     assert.equal(mega.isPaidMegaTier('mega-max'), true);
     assert.equal(mega.isPaidMegaTier('mega-lite'), false);
+    assert.equal(mega.getMegaTier('mega-lite').qaPasses, 1);
+    assert.equal(mega.getMegaTier('mega-lite-2').qaPasses, 2);
+    assert.equal(mega.getMegaTier('mega-lite-3-5').qaPasses, 2);
+    assert.equal(mega.getMegaTier('mega-go').qaPasses, 2);
     assert.equal(mega.getMegaTier('mega-max').qaPasses, 2);
-    assert.ok(mega.getMegaTier('mega-lite').specialistTokens > 3000);
-    assert.ok(mega.getMegaTier('mega-lite-2').specialistTokens > 4200);
-    assert.ok(mega.getMegaTier('mega-lite-3-5').specialistTokens > 5600);
+    assert.ok(mega.getMegaTier('mega-lite').specialistTokens >= 7800);
+    assert.ok(mega.getMegaTier('mega-lite-2').specialistTokens > mega.getMegaTier('mega-lite').specialistTokens);
+    assert.ok(mega.getMegaTier('mega-lite-3-5').specialistTokens > mega.getMegaTier('mega-lite-2').specialistTokens);
+    assert.ok(mega.getMegaTier('mega-go').specialistTokens >= mega.getMegaTier('mega-lite-3-5').specialistTokens);
     assert.equal(mega.getMegaTier('mega-lite').maxActions, 24);
-    assert.equal(mega.getMegaTier('mega-lite-2').maxActions, 30);
-    assert.equal(mega.getMegaTier('mega-lite-3-5').maxActions, 36);
+    assert.equal(mega.getMegaTier('mega-lite-2').maxActions, 32);
+    assert.equal(mega.getMegaTier('mega-lite-3-5').maxActions, 40);
     assert.equal(mega.getMegaTier('mega-go').maxActions, 40);
     assert.equal(mega.getMegaTier('mega-max').maxActions, 40);
     assert.equal(catalog.some(model => model.id === 'mega-director'), false);
@@ -666,7 +671,7 @@ test('repairs malformed and incomplete model output before returning MEGA action
 });
 
 
-test('uses the fast lane for long single-domain builds and adds one focused QA round trip', async () => {
+test('uses the fast lane for long single-domain builds and applies the tier double-QA standard', async () => {
   const oldUrl = process.env.MEGA_INFERENCE_URL;
   const oldKey = process.env.GEMINI_API_KEY;
   const oldModel = process.env.MEGA_BOOTSTRAP_MODEL;
@@ -700,7 +705,7 @@ test('uses the fast lane for long single-domain builds and adds one focused QA r
       systemInstruction: 'Test',
       signal: undefined
     });
-    assert.equal(calls, 2, 'single-domain BUILD should skip Director but receive one QA review');
+    assert.equal(calls, 3, 'Lite 2.0 single-domain BUILD skips Director and receives two QA reviews');
     assert.equal(result.actions.length, 1);
     assert.equal(result.agentTrace[0].specialist, 'mega-build');
   } finally {
@@ -1052,4 +1057,237 @@ test('MEGA BUILD duplicate detection distinguishes different shapes and rotation
     objects: parts
   }], 'Construye una torre')[0];
   assert.equal(report.duplicateParts, 0);
+});
+
+
+test('Hugging Face provider billing stays disabled unless explicitly opted in', () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_URL','MEGA_HF_ALLOW_PAID',
+    'HF_TOKEN','HUGGINGFACEHUB_API_TOKEN','MEGA_HF_MODEL','MEGA_MODEL_ID',
+    'MEGA_BASE_MODEL','MEGA_BUILD_MODEL','GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'auto';
+    process.env.HF_TOKEN = 'hf-test-token';
+    process.env.MEGA_HF_MODEL = 'Angiblox/mega-roblox-core';
+    process.env.MEGA_HF_ALLOW_PAID = 'false';
+    const blocked = mega.getMegaStatus();
+    assert.equal(blocked.ownEngineConfigured, false);
+    assert.equal(blocked.paidInferenceOptIn, false);
+    assert.equal(blocked.runtimeMode, 'unavailable');
+
+    process.env.MEGA_HF_ALLOW_PAID = 'true';
+    const enabled = mega.getMegaStatus();
+    assert.equal(enabled.ownEngineConfigured, true);
+    assert.equal(enabled.primaryProvider, 'huggingface-inference-providers');
+    assert.equal(enabled.runtimeMode, 'mega-own-inference');
+    assert.equal(enabled.baseModel, 'Angiblox/mega-roblox-core');
+  } finally {
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test('routes a specialist through the configured MEGA-owned OpenAI-compatible endpoint', async () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_URL','MEGA_INFERENCE_API_KEY',
+    'MEGA_MODEL_ID','MEGA_BUILD_MODEL','GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK',
+    'HF_TOKEN','MEGA_HF_ALLOW_PAID','MEGA_INFERENCE_JSON_MODE'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  let captured = null;
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'custom';
+    process.env.MEGA_INFERENCE_URL = 'https://mega-own-engine.example/v1/chat/completions';
+    process.env.MEGA_MODEL_ID = 'Angiblox/mega-roblox-core';
+    process.env.MEGA_INFERENCE_API_KEY = 'test-own-engine-key';
+    process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'false';
+    global.fetch = async (url, options) => {
+      captured = { url: String(url), options };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [{
+            message: {
+              content: JSON.stringify({ reply: 'Respuesta del motor propio', actions: [] })
+            }
+          }]
+        })
+      };
+    };
+
+    const result = await mega.generateMegaResponse({
+      selectedModel: 'mega-build',
+      message: 'Analiza esta construcción',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      signal: undefined
+    });
+
+    assert.equal(captured.url, 'https://mega-own-engine.example/v1/chat/completions');
+    assert.equal(captured.options.headers.Authorization, 'Bearer test-own-engine-key');
+    assert.equal(JSON.parse(captured.options.body).model, 'Angiblox/mega-roblox-core');
+    assert.equal(result.agentTrace[0].provider, 'mega-own-endpoint');
+    assert.equal(result.agentTrace[0].fallbackUsed, false);
+    assert.equal(result.inference.specialistsOnOwnEngine, 1);
+    assert.equal(result.inference.usedTemporaryGeminiFallback, false);
+  } finally {
+    global.fetch = oldFetch;
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test('uses Gemini only as a temporary fallback when the MEGA-owned endpoint is unavailable', async () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_URL','MEGA_INFERENCE_API_KEY',
+    'MEGA_MODEL_ID','MEGA_BUILD_MODEL','GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK',
+    'MEGA_BOOTSTRAP_MODEL','MEGA_BOOTSTRAP_FALLBACK_MODELS','MEGA_RETRY_BASE_MS',
+    'HF_TOKEN','MEGA_HF_ALLOW_PAID'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  const urls = [];
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'custom';
+    process.env.MEGA_INFERENCE_URL = 'https://mega-own-engine.example/v1/chat/completions';
+    process.env.MEGA_MODEL_ID = 'Angiblox/mega-roblox-core';
+    process.env.GEMINI_API_KEY = 'temporary-test-gemini-key';
+    process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'true';
+    process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-3.6-flash';
+    process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-3.6-flash';
+    process.env.MEGA_RETRY_BASE_MS = '0';
+
+    global.fetch = async url => {
+      urls.push(String(url));
+      if (String(url).includes('mega-own-engine.example')) {
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ error: { message: 'temporary unavailable' } })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{ text: JSON.stringify({ reply: 'Respaldo temporal', actions: [] }) }]
+            }
+          }]
+        })
+      };
+    };
+
+    const result = await mega.generateMegaResponse({
+      selectedModel: 'mega-build',
+      message: 'Analiza esta construcción',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      signal: undefined
+    });
+
+    assert.equal(urls.length, 2);
+    assert.equal(urls[0], 'https://mega-own-engine.example/v1/chat/completions');
+    assert.match(urls[1], /generativelanguage.googleapis.com/);
+    assert.equal(result.reply, 'Respaldo temporal');
+    assert.equal(result.agentTrace[0].fallbackUsed, true);
+    assert.equal(result.inference.usedTemporaryGeminiFallback, true);
+    assert.equal(result.agentTrace[0].provider, 'gemini-temporary-fallback');
+  } finally {
+    global.fetch = oldFetch;
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+
+
+test('routes MEGA requests through the queued Hugging Face Space API protocol', async () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_PROTOCOL','MEGA_INFERENCE_URL',
+    'MEGA_INFERENCE_API_KEY','MEGA_MODEL_ID','MEGA_BUILD_MODEL',
+    'GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK','HF_TOKEN','MEGA_HF_ALLOW_PAID'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  const calls = [];
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'custom';
+    process.env.MEGA_INFERENCE_PROTOCOL = 'gradio-space';
+    process.env.MEGA_INFERENCE_URL = 'https://angiblox-mega.hf.space';
+    process.env.MEGA_INFERENCE_API_KEY = 'hf-test-read-token';
+    process.env.MEGA_MODEL_ID = 'Angiblox/mega-roblox-core';
+    process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'false';
+
+    global.fetch = async (url, options = {}) => {
+      calls.push({ url: String(url), options });
+      if (options.method === 'POST') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ event_id: 'test-event-123' })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => (
+          'event: complete\ndata: ' +
+          JSON.stringify([{
+            choices: [{
+              message: {
+                content: JSON.stringify({ reply: 'Respuesta de MEGA Space', actions: [] })
+              }
+            }]
+          }]) +
+          '\n\n'
+        )
+      };
+    };
+
+    const result = await mega.generateMegaResponse({
+      selectedModel: 'mega-build',
+      message: 'Analiza esta construcción',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      signal: undefined
+    });
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, 'https://angiblox-mega.hf.space/gradio_api/call/generate_chat');
+    assert.equal(calls[0].options.headers.Authorization, 'Bearer hf-test-read-token');
+    assert.deepEqual(calls[1].url, 'https://angiblox-mega.hf.space/gradio_api/call/generate_chat/test-event-123');
+    const requestData = JSON.parse(calls[0].options.body).data;
+    assert.equal(Array.isArray(requestData[0]), true);
+    assert.equal(requestData[0].some(item => item.role === 'system'), true);
+    assert.equal(requestData[3], 2048);
+    assert.equal(result.reply, 'Respuesta de MEGA Space');
+    assert.equal(result.agentTrace[0].provider, 'mega-huggingface-space');
+    assert.equal(result.inference.specialistsOnOwnEngine, 1);
+    assert.equal(result.inference.usedTemporaryGeminiFallback, false);
+  } finally {
+    global.fetch = oldFetch;
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });

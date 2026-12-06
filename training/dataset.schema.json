@@ -1,19 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "MEGA AI Specialist Training Example",
+  "title": "MEGA Roblox specialist training example",
   "type": "object",
   "additionalProperties": false,
-  "required": ["specialist", "messages"],
+  "required": [
+    "specialist",
+    "license",
+    "messages"
+  ],
   "properties": {
     "specialist": {
       "type": "string",
       "enum": [
+        "mega-chat",
+        "mega-director",
         "mega-build",
         "mega-scripting",
         "mega-ui",
         "mega-fx",
         "mega-gameplay",
-        "mega-director",
+        "qa",
         "mega-qa"
       ]
     },
@@ -25,17 +31,28 @@
       "type": "string",
       "maxLength": 120
     },
+    "verified": {
+      "type": "boolean",
+      "description": "True only after a human has reviewed the example and its Roblox/plugin contract."
+    },
     "messages": {
       "type": "array",
       "minItems": 2,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["role", "content"],
+        "required": [
+          "role",
+          "content"
+        ],
         "properties": {
           "role": {
             "type": "string",
-            "enum": ["system", "user", "assistant"]
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ]
           },
           "content": {
             "type": "string",
