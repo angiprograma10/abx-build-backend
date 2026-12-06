@@ -68,13 +68,21 @@ Preparar SFT usando solo ejemplos verificados:
 python training/prepare_sft.py --input training/mega-build-pilot.jsonl --output training/sft/mega-roblox-sft.jsonl
 ```
 
-Entrenar el adaptador en una máquina con GPU compatible:
+Instalar las dependencias de entrenamiento en un entorno con GPU compatible:
+
+```bash
+python -m pip install -r training/training-requirements.txt
+```
+
+Entrenar el adaptador:
 
 ```bash
 python training/train_lora.py --dataset training/sft/mega-roblox-sft.jsonl --output-dir ./mega-roblox-lora
 ```
 
-El entrenamiento requiere PyTorch, Transformers, Datasets y PEFT, además de GPU disponible. El script no descarga secretos, no inicia infraestructura paga y no publica el modelo salvo que se indique explícitamente `--push-to-hub`.
+El entrenamiento requiere una GPU CUDA con memoria suficiente. No se ejecuta automáticamente en el Hub ni al publicar el Dataset. El script ajusta un adaptador LoRA y supervisa solo las respuestas del asistente; no modifica el modelo base. No inicia infraestructura paga y no publica el modelo salvo que se indique explícitamente `--push-to-hub`.
+
+**El Space ZeroGPU no es nuestro entorno de entrenamiento.** Su cuota gratuita es demasiado reducida para prometer un fine-tuning fiable; se reserva para pruebas breves de inferencia.
 
 ## Seguridad
 
