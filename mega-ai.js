@@ -138,7 +138,7 @@ const MEGA_TIERS = Object.freeze({
     specialistTokens: 4300,
     qaPasses: 0,
     qaTokens: 0,
-    instruction: 'Prioriza velocidad y claridad. Utiliza hasta tres especialistas cuando la petición cruce disciplinas. Resuelve por completo el alcance solicitado; no añadas sistemas o decoración que no aporten.'
+    instruction: 'Prioriza velocidad y claridad. Utiliza hasta tres especialistas en tareas normales y amplía hasta cinco solo cuando la petición contenga varias disciplinas indispensables. Resuelve por completo el alcance solicitado; no añadas sistemas o decoración que no aporten.'
   }),
   'mega-lite-2': Object.freeze({
     id: 'mega-lite-2',
@@ -1038,7 +1038,8 @@ function inferRequiredSpecialists(message) {
     if (!required.includes('mega-gameplay')) required.push('mega-gameplay');
     if (!required.includes('mega-ui') && /\\b(mejora|comprar|compra|hud|interfaz|boton|pasos|coins?|monedas?)\\b/.test(text)) required.push('mega-ui');
   }
-  return [...new Set(required)].slice(0, 5);
+  const priority = ['mega-build', 'mega-gameplay', 'mega-scripting', 'mega-ui', 'mega-fx'];
+  return [...new Set(required)].sort((a, b) => priority.indexOf(a) - priority.indexOf(b)).slice(0, 5);
 }
 
 function buildRequiredSpecialistTasks(requiredSpecialists = [], plannedTasks = []) {
