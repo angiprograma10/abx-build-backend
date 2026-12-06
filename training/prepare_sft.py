@@ -18,6 +18,10 @@ def normalize(row: dict, line_number: int, include_unverified: bool) -> dict | N
     if specialist not in ALLOWED_SPECIALISTS:
         raise ValueError(f"Line {line_number}: unknown specialist {specialist!r}")
 
+    license_record = row.get("license")
+    if not isinstance(license_record, str) or not license_record.strip():
+        raise ValueError(f"Line {line_number}: missing provenance/license record.")
+
     if row.get("verified") is not True and not include_unverified:
         return None
 
@@ -79,7 +83,7 @@ def normalize(row: dict, line_number: int, include_unverified: bool) -> dict | N
     return {
         "specialist": specialist,
         "source_id": row.get("source_id", f"line-{line_number}"),
-        "license": row.get("license", "Needs provenance review"),
+        "license": license_record.strip(),
         "verified": row.get("verified") is True,
         "messages": clean,
     }
