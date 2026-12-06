@@ -116,6 +116,11 @@ def main() -> None:
         if len(input_ids) > args.max_seq_length:
             input_ids = input_ids[-args.max_seq_length:]
             labels = labels[-args.max_seq_length:]
+        if not any(token != -100 for token in labels):
+            raise ValueError(
+                "The sequence limit removed every assistant target token. "
+                "Increase --max-seq-length for this example."
+            )
 
         return {
             "input_ids": input_ids,
