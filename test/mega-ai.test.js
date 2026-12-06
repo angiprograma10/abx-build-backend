@@ -954,7 +954,7 @@ test('routes a new step-reward game through Director, build, gameplay, scripting
   const requests = [];
   global.fetch = async (_url, options) => {
     requests.push(JSON.parse(options.body));
-    const next = responses.shift();
+    const next = responses.shift() || { reply: 'Respuesta de respaldo del especialista.', actions: [] };
     return {
       ok: true,
       status: 200,
