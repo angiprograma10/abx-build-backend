@@ -32,7 +32,7 @@ test('MEGA BUILD contract prioritizes real architecture and asset integration', 
   assert.match(prompt, /escala, orientación, pivote/i);
   assert.match(prompt, /estética Roblox clásica STUDS/i);
   assert.match(prompt, /TopSurface e inlets/i);
-  assert.match(prompt, /color explícitos/i);
+  assert.match(prompt, /color y material explícitos/i);
 });
 
 test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention', () => {
