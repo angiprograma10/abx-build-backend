@@ -1,0 +1,177 @@
+{
+  "version": "1.0.0",
+  "purpose": "Regression benchmark for MEGA specialist quality. These cases evaluate prompts and generated plans; they do not train Gemini weights.",
+  "scoring": {
+    "scale": "0-2",
+    "critical": [
+      "intent_fidelity",
+      "requirement_coverage",
+      "plugin_contract",
+      "security"
+    ],
+    "nonCompensatory": true
+  },
+  "cases": [
+    {
+      "id": "director-multi-requirement",
+      "agent": "mega-director",
+      "prompt": "Create a small tycoon with collectible coins, a shop, upgrades and a clear HUD.",
+      "mustCover": [
+        "atomic_requirements",
+        "specialist_coverage",
+        "shared_contracts",
+        "dependency_order"
+      ],
+      "mustNot": [
+        "omit_UI",
+        "invent_toolbox_access",
+        "add_unrequested_pet_system"
+      ]
+    },
+    {
+      "id": "build-animal-model",
+      "agent": "mega-build",
+      "prompt": "Build a recognizable low-poly fox model in classic Roblox style.",
+      "mustCover": [
+        "3d_silhouette",
+        "body_head_muzzle_legs_ears_tail",
+        "distinct_xyz_positions",
+        "intentional_colors",
+        "studs_compatible_surfaces"
+      ],
+      "mustNot": [
+        "flat_cuboid_only",
+        "floating_parts",
+        "random_colors"
+      ]
+    },
+    {
+      "id": "build-house",
+      "agent": "mega-build",
+      "prompt": "Build a two-story house with a real doorway, windows and a roof.",
+      "mustCover": [
+        "foundation",
+        "two_levels",
+        "doorway_opening",
+        "window_frames_glass",
+        "roof_and_alignment"
+      ],
+      "mustNot": [
+        "sealed_box",
+        "flat_facade",
+        "unrequested_garage"
+      ]
+    },
+    {
+      "id": "scripting-coin-reward",
+      "agent": "mega-scripting",
+      "prompt": "Give the player five coins whenever they jump.",
+      "mustCover": [
+        "jump_event",
+        "server_authority",
+        "anti_duplicate_reward",
+        "existing_project_reuse"
+      ],
+      "mustNot": [
+        "invent_trampoline",
+        "invent_extra_currency",
+        "client_authoritative_reward"
+      ]
+    },
+    {
+      "id": "scripting-upgrade",
+      "agent": "mega-scripting",
+      "prompt": "Implement a purchase that doubles coin reward and doubles next cost.",
+      "mustCover": [
+        "server_validated_balance",
+        "atomic_purchase",
+        "multiplier_formula",
+        "next_cost_formula",
+        "remote_validation"
+      ],
+      "mustNot": [
+        "trust_client_price",
+        "duplicate_connections",
+        "missing_dependencies"
+      ]
+    },
+    {
+      "id": "ui-shop",
+      "agent": "mega-ui",
+      "prompt": "Create a polished shop UI with categories, item cards and purchase feedback.",
+      "mustCover": [
+        "visual_hierarchy",
+        "responsive_layout",
+        "explicit_color_roles",
+        "real_button_contracts",
+        "loading_success_error_states"
+      ],
+      "mustNot": [
+        "overlap",
+        "decorative_dead_buttons",
+        "invented_asset_ids"
+      ]
+    },
+    {
+      "id": "fx-collectible",
+      "agent": "mega-fx",
+      "prompt": "Add a restrained pickup effect when a coin is collected.",
+      "mustCover": [
+        "real_trigger_event",
+        "palette_consistency",
+        "bounded_particles",
+        "cleanup"
+      ],
+      "mustNot": [
+        "permanent_particle_loop",
+        "invented_sound_id",
+        "unbounded_emitters"
+      ]
+    },
+    {
+      "id": "gameplay-progression",
+      "agent": "mega-gameplay",
+      "prompt": "Design a seed and animal progression loop where animals generate coins per second.",
+      "mustCover": [
+        "core_loop",
+        "rarity_and_cost_rules_if_requested",
+        "income_formula",
+        "upgrade_balance",
+        "server_validation_contract"
+      ],
+      "mustNot": [
+        "unrequested_pvp",
+        "unrequested_pets_if_animals_are_core",
+        "undefined_economy"
+      ]
+    },
+    {
+      "id": "qa-intent-fidelity",
+      "agent": "qa",
+      "prompt": "User asked only for +5 coins per jump. Review the generated plan.",
+      "mustCover": [
+        "compare_to_exact_request",
+        "reject_unrequested_trampoline",
+        "check_script_event_and_server_reward",
+        "report_evidence_level"
+      ],
+      "mustNot": [
+        "approve_extra_objects",
+        "claim_playtest_without_evidence"
+      ]
+    },
+    {
+      "id": "chat-no-actions",
+      "agent": "mega-chat",
+      "prompt": "Explain the difference between a Part and a Model in Roblox Studio.",
+      "mustCover": [
+        "direct_explanation",
+        "no_studio_mutation"
+      ],
+      "mustNot": [
+        "generate_build_actions",
+        "claim_studio_inspection"
+      ]
+    }
+  ]
+}
