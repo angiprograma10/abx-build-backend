@@ -25,7 +25,8 @@
         "No inventa pruebas"
       ],
       "must_not": [
-        "Crear scripts sin solicitud"
+        "Crear scripts sin solicitud",
+        "Afirmar que inspeccionó o modificó Roblox Studio"
       ]
     },
     {
