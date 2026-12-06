@@ -6,7 +6,7 @@ const { buildPluginCapabilityContext } = require('../agents/plugin-context');
 
 test('reports plugin version and declared capabilities without claiming execution', () => {
   const context = buildPluginCapabilityContext({
-    version: '10.4.0',
+    version: '10.5.0',
     capabilities: ['CREATE_PART', 'TOOLBOX_SEARCH', 'CREATE_TREE']
   });
   assert.match(context, /10\.4\.0/);
@@ -32,4 +32,23 @@ test('handles missing and malformed plugin metadata safely', () => {
   assert.match(context, /no reportada/);
   assert.match(context, /CREATE_PART/);
   assert.doesNotMatch(context, /null|undefined/);
+});
+
+
+test('passes verified STUDS, color, queue and action-memory features to MEGA agents', () => {
+  const context = buildPluginCapabilityContext({
+    version: '10.5.0',
+    capabilities: ['CREATE_TREE', 'CREATE_MODEL_BLUEPRINT'],
+    features: [
+      'NATIVE_STUD_SURFACES', 'STUD_UI_ACCENTS',
+      'SEMANTIC_COLOR_FALLBACKS', 'RGB_COLOR_SUPPORT',
+      'QUEUE_AUTO_CONTINUE', 'QUEUE_PROGRESS_UI', 'ACTION_RESULT_MEMORY'
+    ]
+  });
+  assert.match(context, /superficies STUDS\/INLET nativas/i);
+  assert.match(context, /style\.studs=true/i);
+  assert.match(context, /colores semánticos/i);
+  assert.match(context, /RGB \[r,g,b\]/i);
+  assert.match(context, /avanza automáticamente/i);
+  assert.match(context, /memoria de sesión/i);
 });
