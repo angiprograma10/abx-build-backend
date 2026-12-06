@@ -1493,10 +1493,17 @@ function validPluginCapabilities(value) {
     .filter(item => item.length <= 80 && /^[A-Z][A-Z0-9_]{1,79}$/.test(item)))];
 }
 
+const PLUGIN_FEATURES = new Set(['QUEUE_AUTO_CONTINUE','QUEUE_PROGRESS_UI','ACTION_RESULT_MEMORY','NATIVE_STUD_SURFACES','STUD_UI_ACCENTS','SEMANTIC_COLOR_FALLBACKS','RGB_COLOR_SUPPORT']);
+
+function validPluginFeatures(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter(item => typeof item === 'string').map(item => item.trim().toUpperCase()).filter(item => PLUGIN_FEATURES.has(item)))];
+}
+
 function makeSession() {
   return {
     connected: false,
-    plugin: { version: '', capabilities: [], reportedAt: null },
+    plugin: { version: '', capabilities: [], features: [], reportedAt: null },
     createdAt: Date.now(),
     lastSeen: Date.now(),
     queue: [],
@@ -1659,9 +1666,13 @@ app.post('/plugin/hello', rateLimit(30), (req, res) => {
   if (!Array.isArray(req.body?.capabilities)) {
     return res.status(400).json({ ok: false, error: 'Lista de capacidades inválida.' });
   }
+  if (req.body?.features !== undefined && !Array.isArray(req.body.features)) {
+    return res.status(400).json({ ok: false, error: 'Lista de funciones del plugin inválida.' });
+  }
   session.plugin = {
     version: pluginVersion,
     capabilities: validPluginCapabilities(req.body.capabilities),
+    features: validPluginFeatures(req.body.features),
     reportedAt: new Date().toISOString()
   };
   return res.json({
@@ -1669,6 +1680,7 @@ app.post('/plugin/hello', rateLimit(30), (req, res) => {
     protocolVersion: 1,
     pluginVersion,
     capabilitiesReceived: session.plugin.capabilities.length,
+    featuresReceived: session.plugin.features.length,
     note: 'Capacidades declaradas por el plugin; no equivalen a pruebas de ejecución en Studio.'
   });
 });
@@ -1693,6 +1705,7 @@ app.post('/connect', rateLimit(30), (req, res) => {
 
   const hasVersion = Object.prototype.hasOwnProperty.call(req.body || {}, 'pluginVersion');
   const hasCapabilities = Object.prototype.hasOwnProperty.call(req.body || {}, 'capabilities');
+  const hasFeatures = Object.prototype.hasOwnProperty.call(req.body || {}, 'features');
   const pluginVersion = hasVersion ? validPluginVersion(req.body.pluginVersion) : '';
   if (hasVersion && !pluginVersion) {
     return res.status(400).json({ ok: false, error: 'Versión de plugin inválida.' });
@@ -1700,14 +1713,20 @@ app.post('/connect', rateLimit(30), (req, res) => {
   if (hasCapabilities && !Array.isArray(req.body.capabilities)) {
     return res.status(400).json({ ok: false, error: 'Lista de capacidades inválida.' });
   }
+  if (hasFeatures && !Array.isArray(req.body.features)) {
+    return res.status(400).json({ ok: false, error: 'Lista de funciones del plugin inválida.' });
+  }
 
   session.connected = true;
-  if (hasVersion || hasCapabilities) {
+  if (hasVersion || hasCapabilities || hasFeatures) {
     session.plugin = {
       version: pluginVersion || session.plugin.version,
       capabilities: hasCapabilities
         ? validPluginCapabilities(req.body.capabilities)
         : session.plugin.capabilities,
+      features: hasFeatures
+        ? validPluginFeatures(req.body.features)
+        : session.plugin.features,
       reportedAt: new Date().toISOString()
     };
   }
@@ -1718,6 +1737,7 @@ app.post('/connect', rateLimit(30), (req, res) => {
     plugin: {
       version: session.plugin.version || null,
       capabilitiesReceived: session.plugin.capabilities.length,
+      featuresReceived: session.plugin.features.length,
       metadataReported: Boolean(session.plugin.reportedAt)
     },
     note: 'La recepción de capacidades no garantiza que cada acción haya sido verificada en Roblox Studio.'
