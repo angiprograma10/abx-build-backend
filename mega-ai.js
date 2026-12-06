@@ -465,6 +465,10 @@ function isMegaModel(model) {
 
 const HF_CHAT_COMPLETIONS_URL = 'https://router.huggingface.co/v1/chat/completions';
 
+function getInferenceProtocol() {
+  return String(process.env.MEGA_INFERENCE_PROTOCOL || 'openai-compatible').trim().toLowerCase();
+}
+
 function getInferenceMode() {
   const mode = String(process.env.MEGA_INFERENCE_MODE || 'auto').trim().toLowerCase();
   return ['auto', 'custom', 'huggingface-router', 'gemini-bootstrap'].includes(mode)
@@ -563,7 +567,11 @@ function getMegaStatus() {
   const endpointConfigured = Boolean(endpoint);
   const bootstrapConfigured = !endpointConfigured && isExternalFallbackAllowed();
   const provider = endpointConfigured
-    ? (isHuggingFaceRouter(endpoint) ? 'huggingface-inference-providers' : 'openai-compatible-endpoint')
+    ? (isHuggingFaceRouter(endpoint)
+      ? 'huggingface-inference-providers'
+      : getInferenceProtocol() === 'gradio-space'
+        ? 'huggingface-space-zero-gpu'
+        : 'openai-compatible-endpoint')
     : (bootstrapConfigured ? 'gemini-temporary-fallback' : 'unavailable');
   return {
     configured: endpointConfigured || bootstrapConfigured,
@@ -891,6 +899,89 @@ function bootstrapRetryDelay(response, retryIndex) {
   return Math.round(exponential * (0.8 + Math.random() * 0.4));
 }
 
+function parseGradioCompletionEvent(streamText) {
+  const blocks = String(streamText || '').split(/\r?\n\r?\n/);
+  let serverError = '';
+  for (const block of blocks) {
+    const lines = block.split(/\r?\n/);
+    const eventLine = lines.find(line => line.startsWith('event:'));
+    const eventName = eventLine ? eventLine.slice(6).trim() : '';
+    const dataLines = lines.filter(line => line.startsWith('data:')).map(line => line.slice(5).trim());
+    if (!dataLines.length) continue;
+    const dataText = dataLines.join('\n');
+    if (eventName === 'error') {
+      serverError = dataText.slice(0, 300);
+      continue;
+    }
+    if (eventName !== 'complete') continue;
+
+    let result;
+    try { result = JSON.parse(dataText); } catch { continue; }
+    if (Array.isArray(result)) result = result[0];
+    const content = result && (
+      result.choices?.[0]?.message?.content ||
+      result.message?.content ||
+      result.content
+    );
+    if (typeof content === 'string' && content.trim()) return content;
+  }
+  const error = new Error(serverError || 'El Space de MEGA no devolvió un evento de finalización válido.');
+  error.code = 'MEGA_INFERENCE_HTTP_ERROR';
+  error.httpStatus = 502;
+  throw error;
+}
+
+async function callGradioSpace({ endpoint, headers, workingMessages, temperature, maxTokens, signal }) {
+  const baseUrl = String(endpoint || '').replace(/\/+$/, '');
+  const submitUrl = baseUrl + '/gradio_api/call/generate_chat';
+  let submit;
+  try {
+    submit = await fetch(submitUrl, {
+      method: 'POST',
+      signal,
+      headers,
+      body: JSON.stringify({
+        data: [
+          workingMessages,
+          temperature,
+          0.9,
+          Math.min(2048, Math.max(128, maxTokens))
+        ]
+      })
+    });
+  } catch (cause) {
+    const error = new Error('No se pudo conectar con el Space de inferencia propio de MEGA.');
+    error.code = 'MEGA_CONNECTION_FAILED';
+    error.httpStatus = 503;
+    error.cause = cause;
+    throw error;
+  }
+  const submission = await submit.json().catch(() => ({}));
+  if (!submit.ok || !submission.event_id) {
+    const error = new Error('El Space de MEGA no aceptó la solicitud de inferencia.');
+    error.code = submit.status === 401 || submit.status === 403
+      ? 'MEGA_INFERENCE_CONFIGURATION'
+      : 'MEGA_INFERENCE_HTTP_ERROR';
+    error.httpStatus = submit.status || 502;
+    throw error;
+  }
+
+  const resultResponse = await fetch(
+    baseUrl + '/gradio_api/call/generate_chat/' + encodeURIComponent(submission.event_id),
+    { method: 'GET', signal, headers }
+  );
+  const stream = await resultResponse.text();
+  if (!resultResponse.ok) {
+    const error = new Error('El Space de MEGA falló al completar la inferencia.');
+    error.code = resultResponse.status === 401 || resultResponse.status === 403
+      ? 'MEGA_INFERENCE_CONFIGURATION'
+      : 'MEGA_INFERENCE_HTTP_ERROR';
+    error.httpStatus = resultResponse.status;
+    throw error;
+  }
+  return parseGradioCompletionEvent(stream);
+}
+
 async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default', forceProvider = '' }) {
   const endpoint = forceProvider === 'gemini' ? '' : getMegaEndpoint();
   const model = endpoint
@@ -1046,9 +1137,12 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
   }
 
   const hfRouter = isHuggingFaceRouter(endpoint);
+  const gradioSpace = !hfRouter && getInferenceProtocol() === 'gradio-space';
   const inferenceToken = hfRouter
     ? getHuggingFaceToken()
-    : String(process.env.MEGA_INFERENCE_API_KEY || '').trim();
+    : gradioSpace
+      ? String(process.env.MEGA_INFERENCE_API_KEY || getHuggingFaceToken()).trim()
+      : String(process.env.MEGA_INFERENCE_API_KEY || '').trim();
   const headers = { 'Content-Type': 'application/json' };
   if (inferenceToken) headers.Authorization = 'Bearer ' + inferenceToken;
 
@@ -1057,6 +1151,17 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
       messages,
       roleId,
       invoke: async (workingMessages, attempt) => {
+        if (gradioSpace) {
+          return callGradioSpace({
+            endpoint,
+            headers,
+            workingMessages,
+            temperature: attempt === 0 ? temperature : 0.05,
+            maxTokens,
+            signal
+          });
+        }
+
         let response;
         try {
           response = await fetch(endpoint, {
@@ -1100,7 +1205,11 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     return {
       parsed,
       model,
-      provider: hfRouter ? 'huggingface-inference-providers' : 'mega-own-endpoint'
+      provider: hfRouter
+        ? 'huggingface-inference-providers'
+        : gradioSpace
+          ? 'mega-huggingface-space'
+          : 'mega-own-endpoint'
     };
   } catch (error) {
     const canUseGeminiFallback = forceProvider !== 'gemini' &&
@@ -1786,7 +1895,7 @@ async function generateMegaResponse({
     inference: {
       providers: [...new Set(results.map(result => result.provider))],
       usedTemporaryGeminiFallback: results.some(result => result.fallbackUsed),
-      specialistsOnOwnEngine: results.filter(result => result.provider === 'mega-own-endpoint').length,
+      specialistsOnOwnEngine: results.filter(result => ['mega-own-endpoint', 'mega-huggingface-space'].includes(result.provider)).length,
       specialistsOnHuggingFace: results.filter(result => result.provider === 'huggingface-inference-providers').length
     }
   };
