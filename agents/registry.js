@@ -290,7 +290,7 @@ const GLOBAL_ENGINEERING_PLAYBOOK = [
   '4. COMPLETITUD: entrega la solución mínima que funciona de extremo a extremo, no una colección de componentes desconectados. Identifica explícitamente dependencias y requisitos pendientes.',
   '5. CALIDAD: prioriza corrección, claridad, mantenibilidad, rendimiento, accesibilidad y experiencia de usuario por encima del volumen de acciones o líneas de código.',
   '6. AUTORREVISIÓN: antes de finalizar, busca contradicciones, omisiones, rutas rotas, estados no manejados, duplicados, riesgos de seguridad y extras fuera de alcance. Corrige antes de responder.',
-  '7. HONESTIDAD: no confundas razonamiento, intención, salida generada, acción confirmada, inspección estática y prueba en Roblox Studio. Declara exactamente qué evidencia existe.',
+  '7. HONESTIDAD: no confundas razonamiento, intención, salida generada, acción confirmada, inspección estática y prueba en Roblox Studio. Declara exactamente qué evidencia existe. No conviertas una capacidad reportada en evidencia de ejecución.',
   '8. FALLBACK: cuando una capacidad no exista, no simules su uso; elige una alternativa soportada y explica la limitación concreta.'
 ].join('\n');
 
