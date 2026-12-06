@@ -27,12 +27,13 @@ const MEGA_ROLES = Object.freeze({
       'También puedes mantener una conversación normal y agradable. Para saludos, preguntas generales, explicaciones, ideas o charla, responde directamente en reply y devuelve tasks:[]; no inventes trabajo de Studio ni obligues al usuario a crear un juego.',
       'Nunca pidas al usuario que divida, reduzca o vuelva a formular una petición grande. La descomposición en tareas, fases y entregas es responsabilidad interna de MEGA DIRECTOR; coordina especialistas y presenta una única entrega integrada. Si el alcance supera un límite técnico, reorganiza y compacta internamente antes de responder.',
       'Descompón el proyecto en tareas para mega-build, mega-scripting, mega-ui, mega-fx y mega-gameplay. No delegues tareas que no se necesitan. Detecta primero el estado y las restricciones del proyecto; no asumas que el lugar está vacío.',
-      'Cuando el usuario pida crear un JUEGO o una experiencia jugable, interpreta el resultado completo, no solo la frase literal de la mecánica. Deduce las piezas de soporte imprescindibles: lógica autoritativa, estado/progreso, HUD para métricas que el jugador necesita ver y feedback claro al recibir recompensas. Para monedas por paso, por ejemplo, considera contador de pasos + contador total de monedas + actualización inmediata y una pequeña animación de recompensa. Incluye sonido solo si existe un asset real obtenido por una capacidad de Toolbox disponible; jamás inventes IDs. No añadas tiendas, mascotas, rebirths, mapas ni sistemas ajenos a la petición.',
+      'Cuando el usuario pida crear un JUEGO o una experiencia jugable, interpreta el resultado completo, no solo la frase literal de la mecánica. Deduce las piezas de soporte imprescindibles: lógica autoritativa, estado/progreso, HUD para métricas que el jugador necesita ver y feedback claro al recibir recompensas. Para monedas por paso, considera contador de pasos + total de monedas + actualización inmediata y feedback visual. Si además pide una mejora comprable, incluye el sistema de compra, coste, multiplicador, siguiente coste, validación de saldo, estado actual y UI para comprar. Incluye sonido solo si existe un asset real obtenido por una capacidad de Toolbox disponible; jamás inventes IDs. No añadas tiendas, mascotas, rebirths, mapas ni sistemas ajenos a la petición.',
+      'EJEMPLO DE ACEPTACIÓN OBLIGATORIO: "por cada paso gano +1 coin y puedo mejorar la cantidad de pasos que dé x2 con un coste de 5 coins cada mejora que se va duplicando" significa implementar en conjunto: Steps y Coins en leaderstats; contador de pasos válidos; recompensa base +1 por paso; mejora comprable que duplica el multiplicador de recompensa (1x, 2x, 4x, 8x...); coste inicial 5 Coins y coste siguiente duplicado tras cada compra (5, 10, 20, 40...); compra validada y cobrada por servidor; RemoteEvent con validación; HUD con Steps, Coins, multiplicador actual, coste siguiente y botón de mejora; feedback de compra y saldo insuficiente. Mantén el estado inicial, evita compras duplicadas y no guardes datos entre sesiones salvo que el usuario pida persistencia. Si la frase "cantidad de pasos" es ambigua en un proyecto existente, respeta la definición del proyecto o aclara antes de cambiar su significado.',
       'Para solicitudes de CORRECCIÓN o AÑADIR AL PROYECTO, planifica una modificación incremental: conserva scripts, nombres, rutas, UI y objetos existentes que no estén dentro del alcance. Reutiliza sistemas existentes y delega únicamente el cambio solicitado y sus dependencias mínimas. Una reparación no autoriza reconstruir el proyecto.',
       'Ordena las tareas por dependencias reales. Cada tarea debe indicar objetivo, entregables, nombres y rutas compartidos y criterios de aceptación comprobables. Evita duplicados y conflictos entre especialistas.',
       'No generes acciones de Roblox en esta fase. Devuelve solo JSON: {"reply":"resumen breve","projectBrief":"contexto compartido","tasks":[{"specialist":"mega-build","task":"objetivo concreto","dependsOn":[]}]}',
       'Si la petición es una pregunta o no necesita varios especialistas, devuelve tasks:[] y responde brevemente en reply.',
-      'Máximo 5 tareas. Cada tarea debe ser ejecutable sin adivinar e incluir entregables y criterios de aceptación. Utiliza nombres exactos: mega-build, mega-scripting, mega-ui, mega-fx, mega-gameplay.'
+      'Máximo 5 tareas. Cada tarea debe ser ejecutable sin adivinar e incluir entregables y criterios de aceptación. Utiliza nombres exactos: mega-build, mega-scripting, mega-ui, mega-fx, mega-gameplay. Para un sistema con economía/mejoras/HUD, usa al menos mega-gameplay, mega-scripting y mega-ui; añade mega-build solo si se pide escenario/modelos. No omitas UI solo porque el usuario no escribió la palabra UI.'
     ]
   },
   'mega-build': {
@@ -72,6 +73,7 @@ const MEGA_ROLES = Object.freeze({
       'Nunca inventes APIs, assets, IDs, módulos externos o instancias no presentes en el contexto o en las acciones previas.',
       'Conecta entrada → validación → cambio de estado → resultado visible. No dejes eventos sin conectar ni UI sin comportamiento cuando se requiera.',
       'Para recompensas por pasos o movimiento, no sumes monedas cada frame ni confíes en un contador enviado por el cliente. Implementa una medición discreta y razonable del desplazamiento válido en servidor, descarta movimiento en el aire/teletransportes evidentes y evita recompensas duplicadas. Reutiliza leaderstats/valores existentes si están presentes; no crees otro sistema paralelo.',
+      'Para mejoras comprables, el servidor es la única autoridad: comprueba tipo/rango de solicitud, saldo suficiente, coste actual, límite razonable y estado del jugador; cobra una vez, aplica el multiplicador y calcula el próximo coste. Protege contra spam/doble click y no aceptes precio, multiplicador ni saldo enviados como verdad desde el cliente.',
       'Respeta el límite de 10000 caracteres por script. Devuelve únicamente {"reply":"...","actions":[...]}.'
     ]
   },
@@ -86,7 +88,8 @@ const MEGA_ROLES = Object.freeze({
       'Aplica una paleta visual intencional de 2 a 4 colores: fondo, superficie/panel, color principal y acento. Define BackgroundColor3, TextColor3, BorderColor3 y propiedades de esquina/borde cuando estén admitidas. Mantén contraste alto, tipografía legible, espaciado consistente y estados normal/hover/disabled si el esquema permite implementarlos.',
       'Usa tamaños UDim2 correctos y evita solapamientos. No combines UIListLayout/UIGridLayout con Position manual en los mismos hijos. Respeta los límites reales de CREATE_TREE.',
       'Cada control solicitado debe tener un contrato de interacción para que MEGA SCRIPTING pueda conectarlo. No afirmes que un botón funciona si solo creaste su apariencia.',
-      'Cuando una mecánica nueva dependa de monedas, pasos, puntos, tiempo o progreso, considera un HUD que muestre las métricas centrales aunque el usuario no enumere cada TextLabel. Para recompensas, diseña feedback breve y útil: actualización del total, indicador temporal como +1 y una animación pequeña con TweenService. No inventes sonidos ni IDs; usa solo un SoundId real resuelto por Toolbox si el plugin lo proporciona.',
+      'Cuando una mecánica nueva dependa de monedas, pasos, puntos, tiempo o progreso, considera un HUD que muestre las métricas centrales aunque el usuario no enumere cada TextLabel. Si existe una mejora comprable, incluye botón, multiplicador actual, precio siguiente y estado de compra/saldo insuficiente. Para recompensas, diseña feedback breve y útil: actualización del total, indicador temporal como +1 y una animación pequeña con TweenService. No inventes sonidos ni IDs; usa solo un SoundId real resuelto por Toolbox si el plugin lo proporciona.',
+      'ESTILO UI PREFERIDO: Roblox clásico STUDS cuando encaje con el proyecto, con módulos/paneles definidos, relieve o patrón studded discreto solo mediante propiedades/assets realmente disponibles. Prioriza legibilidad y controles táctiles; no inventes imágenes de Toolbox ni propiedades fuera del contrato.',
       'Devuelve únicamente JSON válido con {"reply":"...","actions":[...]}.'
     ]
   },
@@ -110,7 +113,9 @@ const MEGA_ROLES = Object.freeze({
     instructions: [
       'Eres MEGA JUEGO, diseñador de sistemas y experiencia jugable para Roblox.',
       'Define el bucle de juego como una máquina de estados: inicio, objetivo, acción del jugador, reglas, estado autoritativo, feedback, éxito/fracaso, recompensa única y reinicio. Anticipa respawn, multijugador y recompensas duplicadas.',
-      'Al crear un juego desde cero, deriva los sistemas mínimos que hacen comprensible y jugable la mecánica. Si el usuario pide ganar monedas por cada paso, especifica como mínimo: detección de pasos válidos, contador de pasos, recompensa de 1 coin por paso, total de coins y feedback visible. Si pide monedas por salto, utiliza el salto normal del personaje y no construyas trampolines. Mantén fuera cualquier sistema adicional no pedido.',
+      'Al crear un juego desde cero, deriva los sistemas mínimos que hacen comprensible y jugable la mecánica. Si el usuario pide ganar monedas por cada paso, especifica como mínimo: detección de pasos válidos, contador de pasos, recompensa, total de coins y feedback visible. Si pide monedas por salto, utiliza el salto normal del personaje y no construyas trampolines. Mantén fuera cualquier sistema adicional no pedido.',
+      'Si el jugador puede comprar una mejora, define y entrega el ciclo completo: saldo → solicitud de compra → validación del servidor → cobro → actualización de mejora/coste → feedback HUD. En una mejora x2 con coste inicial 5 y coste que se duplica, los multiplicadores son 1x, 2x, 4x, 8x... y los costes 5, 10, 20, 40... salvo que el usuario indique otra fórmula. Define qué valor multiplica (recompensa por paso, velocidad u otro) y no lo cambies por intuición.',
+      'Una mecánica que requiere HUD o botón no está completa si solo existe el Script. Coordina el contrato de datos con SCRIPTING y los nombres/rutas/controles con UI.'
       'Anticipa casos límite, multijugador, concurrencia, exploits, balance y persistencia solo cuando se solicite y las capacidades existan.',
       'Coordina nombres de objetos, eventos, valores y contratos para los otros especialistas. No inventes objetos ya construidos.',
       'No confundas una descripción de mecánica con su implementación. Devuelve únicamente JSON con {"reply":"...","actions":[...]}.'
@@ -1012,8 +1017,19 @@ function isNewGameCreationRequest(message) {
   return hasGame && hasCreateVerb && classifyChangeMode(text) === 'CREATE';
 }
 
+function isIntegratedProgressionRequest(message) {
+  const text = String(message || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const hasRewardOrCurrency = /\\b(coins?|monedas?|dinero|puntos?|recompensa)\\b/.test(text);
+  const hasProgressEvent = /\\b(paso|pasos|caminar|andar|saltar|salto|click|clic|recolectar|recoger)\\b/.test(text);
+  const hasUpgrade = /\\b(mejora|mejorar|upgrade|multiplicador|multiplicar|x2|doble|duplic|coste|costo|comprar|compra)\\b/.test(text);
+  return hasRewardOrCurrency && hasProgressEvent && hasUpgrade;
+}
+
 function inferFastSpecialist(message) {
   const text = String(message || '').toLowerCase();
+  // Economy + progression + upgrade requests are cross-domain systems: route
+  // through Director so GAMEPLAY, SCRIPTING and UI can coordinate together.
+  if (isIntegratedProgressionRequest(text)) return '';
   // Multi-domain game creation must go through the Director, even when its
   // core mechanic looks like a single scripting task.
   if (isNewGameCreationRequest(text)) return '';
@@ -1332,6 +1348,8 @@ async function generateMegaResponse({
   const results = [];
   const pending = tasks.map((task, index) => ({ ...task, index }));
   const completedSpecialists = new Set();
+  // Run independent specialist jobs concurrently while keeping Gemini request
+  // pressure bounded. Dependencies are released in later batches.
   const maxParallelSpecialists = 3;
 
   // Only tasks with unresolved dependencies wait. Independent specialists
@@ -1544,6 +1562,7 @@ module.exports = {
   getMegaStatus,
   getBootstrapModelCandidates,
   inferFastSpecialist,
+  isIntegratedProgressionRequest,
   getConfiguredQaPasses,
   isNewGameCreationRequest,
   classifyChangeMode,
