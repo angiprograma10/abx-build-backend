@@ -3,7 +3,11 @@
   "title": "MEGA Roblox specialist training example",
   "type": "object",
   "additionalProperties": false,
-  "required": ["specialist", "messages"],
+  "required": [
+    "specialist",
+    "license",
+    "messages"
+  ],
   "properties": {
     "specialist": {
       "type": "string",
@@ -19,8 +23,14 @@
         "mega-qa"
       ]
     },
-    "source_id": { "type": "string", "maxLength": 160 },
-    "license": { "type": "string", "maxLength": 120 },
+    "source_id": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "license": {
+      "type": "string",
+      "maxLength": 120
+    },
     "verified": {
       "type": "boolean",
       "description": "True only after a human has reviewed the example and its Roblox/plugin contract."
@@ -31,10 +41,23 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["role", "content"],
+        "required": [
+          "role",
+          "content"
+        ],
         "properties": {
-          "role": { "type": "string", "enum": ["system", "user", "assistant"] },
-          "content": { "type": "string", "minLength": 1 }
+          "role": {
+            "type": "string",
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }
