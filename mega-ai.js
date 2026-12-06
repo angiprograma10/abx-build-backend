@@ -463,29 +463,84 @@ function isMegaModel(model) {
     Object.prototype.hasOwnProperty.call(MEGA_TIERS, model);
 }
 
+const HF_CHAT_COMPLETIONS_URL = 'https://router.huggingface.co/v1/chat/completions';
+
+function getInferenceMode() {
+  const mode = String(process.env.MEGA_INFERENCE_MODE || 'auto').trim().toLowerCase();
+  return ['auto', 'custom', 'huggingface-router', 'gemini-bootstrap'].includes(mode)
+    ? mode
+    : 'auto';
+}
+
+function getHuggingFaceToken() {
+  return String(process.env.HF_TOKEN || process.env.HUGGINGFACEHUB_API_TOKEN || '').trim();
+}
+
+function getOwnModelId(roleId = '') {
+  const role = MEGA_ROLES[roleId];
+  const roleModel = role && role.env ? process.env[role.env] : '';
+  return String(
+    roleModel ||
+    process.env.MEGA_MODEL_ID ||
+    process.env.MEGA_BASE_MODEL ||
+    process.env.MEGA_HF_MODEL ||
+    ''
+  ).trim();
+}
+
+function getGeminiRoleModel(roleId = '') {
+  const role = MEGA_ROLES[roleId];
+  const configured = role && role.env
+    ? process.env[role.env] || process.env.GEMINI_MODEL || ''
+    : process.env.GEMINI_MODEL || '';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
+}
+
 function getMegaBaseModel() {
   const configured = process.env.GEMINI_MODEL || '';
   return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
 }
 
-// MEGA is Gemini-only: never route requests to a self-hosted or third-party model endpoint.
 function getMegaEndpoint() {
+  const mode = getInferenceMode();
+  if (mode === 'gemini-bootstrap') return '';
+
+  const customEndpoint = String(process.env.MEGA_INFERENCE_URL || '').trim();
+  if (customEndpoint && mode !== 'huggingface-router') return customEndpoint;
+
+  // Hugging Face Inference Providers are metered. This route is deliberately
+  // disabled unless the owner explicitly opts into possible provider charges.
+  if (
+    (mode === 'huggingface-router' || mode === 'auto') &&
+    process.env.MEGA_HF_ALLOW_PAID === 'true' &&
+    getHuggingFaceToken() &&
+    getOwnModelId('mega-build')
+  ) {
+    return HF_CHAT_COMPLETIONS_URL;
+  }
   return '';
 }
 
+function isHuggingFaceRouter(endpoint) {
+  return String(endpoint || '').replace(/\/$/, '') === HF_CHAT_COMPLETIONS_URL;
+}
+
 function getRoleModel(modelId) {
-  const role = MEGA_ROLES[modelId];
-  if (!role) return process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-  const configured = process.env[role.env] || process.env.GEMINI_MODEL || '';
-  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
+  if (getMegaEndpoint()) {
+    return getOwnModelId(modelId) || 'mega-roblox-core';
+  }
+  return getGeminiRoleModel(modelId);
 }
 
 function isExternalFallbackAllowed() {
-  return Boolean(process.env.GEMINI_API_KEY);
+  return process.env.MEGA_ALLOW_GEMINI_FALLBACK !== 'false' &&
+    Boolean(process.env.GEMINI_API_KEY);
 }
 
 function getMegaCatalog() {
-  const configured = Boolean(getMegaEndpoint() || (isExternalFallbackAllowed() && process.env.GEMINI_API_KEY));
+  const endpoint = getMegaEndpoint();
+  const bootstrapConfigured = !endpoint && isExternalFallbackAllowed();
+  const configured = Boolean(endpoint || bootstrapConfigured);
   return Object.values(MEGA_TIERS).map(tier => ({
     id: tier.id,
     provider: 'mega',
@@ -500,13 +555,22 @@ function getMegaCatalog() {
 }
 
 function getMegaStatus() {
-  const endpointConfigured = Boolean(getMegaEndpoint());
-  const bootstrapConfigured = !endpointConfigured && isExternalFallbackAllowed() && Boolean(process.env.GEMINI_API_KEY);
+  const endpoint = getMegaEndpoint();
+  const endpointConfigured = Boolean(endpoint);
+  const bootstrapConfigured = !endpointConfigured && isExternalFallbackAllowed();
+  const provider = endpointConfigured
+    ? (isHuggingFaceRouter(endpoint) ? 'huggingface-inference-providers' : 'openai-compatible-endpoint')
+    : (bootstrapConfigured ? 'gemini-temporary-fallback' : 'unavailable');
   return {
     configured: endpointConfigured || bootstrapConfigured,
     endpointConfigured,
-    runtimeMode: bootstrapConfigured ? 'gemini-api' : 'unavailable',
-    baseModel: getMegaBaseModel(),
+    runtimeMode: bootstrapConfigured ? 'gemini-api' : endpointConfigured ? 'mega-own-inference' : 'unavailable',
+    primaryProvider: provider,
+    ownEngineConfigured: endpointConfigured,
+    fallbackEnabled: isExternalFallbackAllowed(),
+    paidInferenceOptIn: process.env.MEGA_HF_ALLOW_PAID === 'true',
+    modelConfigured: Boolean(getOwnModelId('mega-build')),
+    baseModel: endpointConfigured ? (getOwnModelId('mega-build') || 'mega-roblox-core') : getMegaBaseModel(),
     models: getMegaCatalog().map(({ id, name, note, available, plan, priceLabel, requiresPaidPlan }) => ({
       id, name, note, available, plan, priceLabel, requiresPaidPlan
     }))
