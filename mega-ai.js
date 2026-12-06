@@ -887,14 +887,13 @@ function bootstrapRetryDelay(response, retryIndex) {
   return Math.round(exponential * (0.8 + Math.random() * 0.4));
 }
 
-async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default' }) {
-  const endpoint = getMegaEndpoint();
-  const model = roleId === 'qa'
-    ? (process.env.MEGA_QA_MODEL || process.env.MEGA_DIRECTOR_MODEL || getMegaBaseModel())
-    : getRoleModel(roleId);
+async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default', forceProvider = '' }) {
+  const endpoint = forceProvider === 'gemini' ? '' : getMegaEndpoint();
+  const model = endpoint
+    ? getRoleModel(roleId)
+    : getGeminiRoleModel(roleId);
 
-  // Temporary runtime with controlled retries and model failover.
-  // Specialist prompts remain MEGA-owned; only the inference engine is switched.
+  // Gemini remains a temporary fallback only; a configured MEGA endpoint is always the primary engine.
   if (!endpoint) {
     if (!isExternalFallbackAllowed()) {
       const error = new Error('MEGA necesita su servidor propio de inferencia. Configura MEGA_INFERENCE_URL; el uso de proveedores externos está desactivado.');
@@ -1037,55 +1036,94 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     return {
       parsed,
       model: 'MEGA_TEMPORARY_BASE',
-      inferenceModel: activeModel
+      inferenceModel: activeModel,
+      provider: 'gemini-temporary-fallback'
     };
   }
 
+  const hfRouter = isHuggingFaceRouter(endpoint);
+  const inferenceToken = hfRouter
+    ? getHuggingFaceToken()
+    : String(process.env.MEGA_INFERENCE_API_KEY || '').trim();
   const headers = { 'Content-Type': 'application/json' };
-  if (process.env.MEGA_INFERENCE_API_KEY) {
-    headers.Authorization = 'Bearer ' + process.env.MEGA_INFERENCE_API_KEY;
+  if (inferenceToken) headers.Authorization = 'Bearer ' + inferenceToken;
+
+  try {
+    const parsed = await requestStructuredOutput({
+      messages,
+      roleId,
+      invoke: async (workingMessages, attempt) => {
+        let response;
+        try {
+          response = await fetch(endpoint, {
+            method: 'POST',
+            signal,
+            headers,
+            body: JSON.stringify({
+              model,
+              messages: workingMessages,
+              temperature: attempt === 0 ? temperature : 0.05,
+              max_tokens: Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75))),
+              ...(process.env.MEGA_INFERENCE_JSON_MODE === 'true'
+                ? { response_format: { type: 'json_object' } }
+                : {})
+            })
+          });
+        } catch (cause) {
+          const error = new Error('No se pudo conectar con el motor de inferencia principal de MEGA.');
+          error.code = 'MEGA_CONNECTION_FAILED';
+          error.httpStatus = 503;
+          error.cause = cause;
+          throw error;
+        }
+
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const detail = String((payload && payload.error && payload.error.message) || payload.message || '').slice(0, 220);
+          const error = new Error('El motor principal de MEGA rechazó la solicitud (HTTP ' + response.status + '). ' + detail);
+          error.code = response.status === 401 || response.status === 403
+            ? 'MEGA_INFERENCE_CONFIGURATION'
+            : 'MEGA_INFERENCE_HTTP_ERROR';
+          error.httpStatus = response.status;
+          throw error;
+        }
+
+        return payload && payload.choices && payload.choices[0] &&
+          payload.choices[0].message && payload.choices[0].message.content || '';
+      }
+    });
+
+    return {
+      parsed,
+      model,
+      provider: hfRouter ? 'huggingface-inference-providers' : 'mega-own-endpoint'
+    };
+  } catch (error) {
+    const canUseGeminiFallback = forceProvider !== 'gemini' &&
+      isExternalFallbackAllowed() &&
+      error && error.name !== 'AbortError' &&
+      error.code !== 'MEGA_INFERENCE_CONFIGURATION';
+    if (!canUseGeminiFallback) throw error;
+
+    console.warn('[MEGA_INFERENCE] primary_engine_failed_using_temporary_gemini_fallback', {
+      code: error.code || 'UNKNOWN',
+      status: error.httpStatus || 0
+    });
+    const fallback = await callMegaModel({
+      roleId,
+      messages,
+      signal,
+      maxTokens,
+      temperature,
+      tierId,
+      forceProvider: 'gemini'
+    });
+    return {
+      ...fallback,
+      fallbackUsed: true,
+      primaryEngineFailure: error.code || 'UNKNOWN'
+    };
   }
-
-  const parsed = await requestStructuredOutput({
-    messages,
-    roleId,
-    invoke: async (workingMessages, attempt) => {
-      let response;
-      try {
-        response = await fetch(endpoint, {
-          method: 'POST',
-          signal,
-          headers,
-          body: JSON.stringify({
-            model,
-            messages: workingMessages,
-            temperature: attempt === 0 ? temperature : 0.05,
-            max_tokens: Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75))),
-            response_format: { type: 'json_object' }
-          })
-        });
-      } catch (cause) {
-        const error = new Error('No se pudo conectar con el servidor propio de inferencia de MEGA.');
-        error.code = 'MEGA_CONNECTION_FAILED';
-        error.httpStatus = 503;
-        error.cause = cause;
-        throw error;
-      }
-
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const detail = String((payload && payload.error && payload.error.message) || payload.message || '').slice(0, 220);
-        const error = new Error('El motor de inferencia de MEGA rechazó la solicitud (HTTP ' + response.status + '). ' + detail);
-        error.code = 'MEGA_INFERENCE_HTTP_ERROR';
-        error.httpStatus = response.status === 429 ? 429 : 502;
-        throw error;
-      }
-
-      return payload && payload.choices && payload.choices[0] &&
-        payload.choices[0].message && payload.choices[0].message.content || '';
-    }
-  });
-  return { parsed, model };
 }
 
 function isNewGameCreationRequest(message) {
