@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AGENTS, GLOBAL_VISUAL_RULE, GLOBAL_TOOLBOX_RULE, getAgent, getAgentSystemInstructions, listAgents, agents } = require('../agents');
+const { AGENTS, GLOBAL_VISUAL_RULE, GLOBAL_TOOLBOX_RULE, GLOBAL_ENGINEERING_PLAYBOOK, getAgent, getAgentSystemInstructions, listAgents, agents } = require('../agents');
 
 test('registers every MEGA specialist', () => {
   for (const id of ['mega-chat', 'mega-director', 'mega-build', 'mega-scripting', 'mega-ui', 'mega-fx', 'mega-gameplay', 'qa']) {
@@ -68,6 +68,32 @@ test('agent modules expose stable specialist ids', () => {
   assert.equal(agents.fx.id, 'mega-fx');
   assert.equal(agents.gameplay.id, 'mega-gameplay');
   assert.equal(agents.qa.id, 'qa');
+});
+
+test('every MEGA agent receives a production playbook with concrete role-specific gates', () => {
+  const roles = {
+    'mega-chat': /clasifica primero conversación/i,
+    'mega-director': /registro de requisitos R1/i,
+    'mega-build': /CONTROL GEOMÉTRICO/i,
+    'mega-scripting': /ROBUSTEZ/i,
+    'mega-ui': /INTERACCIÓN/i,
+    'mega-fx': /propósito perceptivo/i,
+    'mega-gameplay': /BALANCE/i,
+    'qa': /PUERTAS DE CALIDAD/i
+  };
+  for (const [id, marker] of Object.entries(roles)) {
+    const prompt = getAgentSystemInstructions(id);
+    assert.match(prompt, /ESTÁNDAR DE PRODUCCIÓN MEGA/i, id);
+    assert.match(prompt, marker, id);
+    assert.ok(prompt.length > 3000, id + ' should receive a substantive role playbook');
+  }
+});
+
+test('the shared production standard requires fidelity, contracts and evidence separation', () => {
+  assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /FIDELIDAD/i);
+  assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /CONTRATOS/i);
+  assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /EVIDENCIA/i);
+  assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /No confundas razonamiento/i);
 });
 
 test('unknown agent does not silently inherit another specialist', () => {
