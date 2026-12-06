@@ -1249,7 +1249,7 @@ test('routes MEGA requests through the queued Hugging Face Space API protocol', 
         ok: true,
         status: 200,
         text: async () => (
-          'event: complete\\ndata: ' +
+          'event: complete\ndata: ' +
           JSON.stringify([{
             choices: [{
               message: {
@@ -1257,7 +1257,7 @@ test('routes MEGA requests through the queued Hugging Face Space API protocol', 
               }
             }]
           }]) +
-          '\\n\\n'
+          '\n\n'
         )
       };
     };
