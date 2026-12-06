@@ -613,6 +613,39 @@ function layoutPartsWithoutOverlap(parts) {
   ]);
 }
 
+function inferDefaultPartColor(raw) {
+  const name = String(raw?.name || '').toLowerCase();
+  const material = String(raw?.material || '').toLowerCase();
+  const text = name + ' ' + material;
+  if (/glass|window|crystal|ventana/.test(text)) return 'pastel light blue';
+  if (/leaf|leaves|grass|plant|tree|hoja|cesped|árbol/.test(text)) return 'earth green';
+  if (/roof|techo|tile|shingle/.test(text)) return 'sand red';
+  if (/wood|door|beam|plank|madera|puerta|viga/.test(text)) return 'pastel brown';
+  if (/gold|coin|oro|recompensa/.test(text)) return 'gold';
+  if (/metal|steel|trim|frame|marco/.test(text)) return 'medium stone grey';
+  if (/stone|concrete|wall|foundation|piedra|muro|cimiento/.test(text)) return 'light stone grey';
+  if (material === 'grass' || material === 'leafygrass') return 'earth green';
+  if (material === 'wood' || material === 'woodplanks') return 'pastel brown';
+  if (material === 'glass') return 'pastel light blue';
+  if (material === 'slate' || material === 'basalt') return 'dark stone grey';
+  if (material === 'metal' || material === 'diamondplate') return 'medium stone grey';
+  return 'light stone grey';
+}
+
+function normalizePartColor(value, fallback) {
+  if (typeof value === 'string') return normalizeBrickColor(value);
+  if (Array.isArray(value) && value.length === 3 &&
+      value.every(channel => Number.isFinite(Number(channel)))) {
+    return value.map(channel => Math.max(0, Math.min(255, Math.round(Number(channel)))));
+  }
+  if (isObject(value) && ['r', 'g', 'b'].every(key => Number.isFinite(Number(value[key])))) {
+    return [value.r, value.g, value.b].map(channel =>
+      Math.max(0, Math.min(255, Math.round(Number(channel))))
+    );
+  }
+  return fallback || null;
+}
+
 function validatePart(raw, defaults = {}) {
   if (!isObject(raw)) return null;
 
@@ -621,7 +654,7 @@ function validatePart(raw, defaults = {}) {
   const position = vector3(raw.position, fallbackPosition, -500, 500);
   const rotation = vector3(raw.rotation, [0, 0, 0], -360, 360);
   const color = raw.color === undefined || raw.color === null || raw.color === ''
-    ? 'blue' : normalizeBrickColor(raw.color);
+    ? inferDefaultPartColor(raw) : normalizePartColor(raw.color, null);
   const shape = raw.shape === undefined || raw.shape === null || raw.shape === ''
     ? 'Block' : normalizePartShape(raw.shape);
   const material = raw.material === undefined || raw.material === null || raw.material === ''
@@ -839,6 +872,37 @@ function validateTreeNode(node, state, depth = 0) {
     for (const [property, value] of Object.entries(visualDefaults)) {
       if (result.properties[property] === undefined) result.properties[property] = value;
     }
+  }
+
+  // Preserve a small, validated convenience-style contract for MEGA UI.
+  // The Studio plugin renders these as native UICorner/UIStroke and subtle studs.
+  if (node.style !== undefined) {
+    if (!isObject(node.style)) return null;
+    const style = {};
+    if (node.style.studs !== undefined) {
+      if (typeof node.style.studs !== 'boolean') return null;
+      style.studs = node.style.studs;
+    }
+    for (const [key, min, max] of [
+      ['cornerRadius', 0, 80],
+      ['strokeThickness', 0.5, 8],
+      ['strokeTransparency', 0, 1],
+      ['padding', 0, 100]
+    ]) {
+      if (node.style[key] !== undefined) {
+        const value = Number(node.style[key]);
+        if (!Number.isFinite(value)) return null;
+        style[key] = Math.max(min, Math.min(max, value));
+      }
+    }
+    for (const key of ['stroke', 'studColor', 'studHighlight']) {
+      if (node.style[key] !== undefined) {
+        const color = normalizePartColor(node.style[key], null);
+        if (!color) return null;
+        style[key] = color;
+      }
+    }
+    result.style = style;
   }
 
   if (node.children !== undefined) {
