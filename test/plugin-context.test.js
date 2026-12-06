@@ -9,7 +9,7 @@ test('reports plugin version and declared capabilities without claiming executio
     version: '10.5.0',
     capabilities: ['CREATE_PART', 'TOOLBOX_SEARCH', 'CREATE_TREE']
   });
-  assert.match(context, /10\.4\.0/);
+  assert.match(context, /10\.5\.0/);
   assert.match(context, /TOOLBOX_SEARCH/);
   assert.match(context, /no una prueba de ejecución/);
   assert.match(context, /nunca inventes acciones/);
@@ -17,7 +17,7 @@ test('reports plugin version and declared capabilities without claiming executio
 
 test('clearly reports when Toolbox capabilities are not present', () => {
   const context = buildPluginCapabilityContext({
-    version: '10.4.0',
+    version: '10.5.0',
     capabilities: ['CREATE_PART', 'CREATE_TREE']
   });
   assert.match(context, /No se reporta una capacidad operativa/);
