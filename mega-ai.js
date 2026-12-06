@@ -1072,12 +1072,12 @@ function isComplexGeometryRequest(message) {
   return explicitCreation || (requestedObject && !editIntent);
 }
 
-function getConfiguredQaPasses({ fastSpecialist, newGameCreation, tier, isDirector, actionCount }) {
+function getConfiguredQaPasses({ fastSpecialist, newGameCreation, integratedProgression, tier, isDirector, actionCount }) {
   // MEGA BUILD receives a semantic integration review even on the fast lane.
   // Its deterministic geometry gate catches measurable defects, while QA
   // checks whether the structure actually satisfies the requested design.
   if (fastSpecialist) return ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist) ? 1 : 0;
-  if (newGameCreation) return 1;
+  if (newGameCreation || integratedProgression) return 1;
   return tier ? Math.min(2, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
 }
 
@@ -1227,6 +1227,13 @@ function hasGeometryDefects(actions, message) {
 function fallbackSpecialists(message) {
   const text = String(message || '');
   const tasks = [];
+  if (isIntegratedProgressionRequest(text)) {
+    return [
+      { specialist: 'mega-gameplay', task: 'Define el contrato completo de pasos, recompensa, multiplicador, fórmula de costes y estados de compra. Usa los valores explícitos del usuario y entrega criterios verificables.', dependsOn: [] },
+      { specialist: 'mega-scripting', task: 'Implementa leaderstats, detección segura de pasos, recompensa, RemoteEvent y compras validadas en servidor. Respeta el contrato de GAMEPLAY.', dependsOn: ['mega-gameplay'] },
+      { specialist: 'mega-ui', task: 'Construye HUD y botón de mejora conectados al contrato compartido: Steps, Coins, multiplicador, próximo coste y feedback de compra/error.', dependsOn: ['mega-gameplay', 'mega-scripting'] }
+    ];
+  }
   if (/estadio|casa|edificio|torre|mapa|obby|constru|terreno|interior|tienda|campo/i.test(text)) {
     tasks.push({ specialist: 'mega-build', task: 'Construye los elementos físicos 3D solicitados con geometría reconocible y coordenadas coherentes.', dependsOn: [] });
   }
@@ -1262,14 +1269,15 @@ async function generateMegaResponse({
   const changeMode = classifyChangeMode(message);
   const tier = getMegaTier(selectedModel);
   const newGameCreation = isNewGameCreationRequest(message);
+  const integratedProgression = isIntegratedProgressionRequest(message);
   const fastSpecialist = tier && buildMode !== 'full-game'
     ? inferFastSpecialist(message)
     : '';
   const isDirector = selectedModel === 'mega-director' ||
     buildMode === 'full-game' ||
     (Boolean(tier) && !fastSpecialist);
-  const actionLimit = tier ? Math.min(maxActions, Math.max(tier.maxActions, newGameCreation ? 16 : tier.maxActions)) : maxActions;
-  const taskLimit = tier ? Math.max(tier.maxTasks, newGameCreation ? 4 : tier.maxTasks) : 5;
+  const actionLimit = tier ? Math.min(maxActions, Math.max(tier.maxActions, (newGameCreation || integratedProgression) ? 16 : tier.maxActions)) : maxActions;
+  const taskLimit = tier ? Math.max(tier.maxTasks, newGameCreation ? 4 : (integratedProgression ? 3 : tier.maxTasks)) : 5;
   const tierSystemInstruction = (tier
     ? systemInstruction + '\n\nPERFIL DE BOT ' + tier.name.toUpperCase() + ':\n' +
       tier.instruction + '\nLímite de especialistas coordinados: ' + taskLimit +
@@ -1327,6 +1335,17 @@ async function generateMegaResponse({
     // Una lista tasks vacía explícita es una respuesta conversacional válida.
     // Solo usamos fallback si el modelo no entregó una lista de tareas reconocible.
     if (!Array.isArray(plan.tasks)) tasks = fallbackSpecialists(message).slice(0, taskLimit);
+    if (integratedProgression) {
+      const required = [
+        { specialist: 'mega-gameplay', task: 'Define fórmulas, estados, costes, multiplicadores y criterios de aceptación de la progresión solicitada.', dependsOn: [] },
+        { specialist: 'mega-scripting', task: 'Implementa leaderstats, pasos válidos, recompensas y compras seguras en servidor según el contrato compartido.', dependsOn: ['mega-gameplay'] },
+        { specialist: 'mega-ui', task: 'Construye y conecta HUD, botón de mejora, precio siguiente y feedback según el contrato compartido.', dependsOn: ['mega-gameplay', 'mega-scripting'] }
+      ];
+      for (const requiredTask of required) {
+        if (!tasks.some(task => task.specialist === requiredTask.specialist)) tasks.push(requiredTask);
+      }
+      tasks = tasks.slice(0, Math.max(taskLimit, 3));
+    }
   } else if (Object.prototype.hasOwnProperty.call(MEGA_ROLES, selectedModel)) {
     tasks = [{ specialist: selectedModel, task: message, dependsOn: [] }];
   } else {
@@ -1467,6 +1486,7 @@ async function generateMegaResponse({
   const configuredQaPasses = getConfiguredQaPasses({
     fastSpecialist,
     newGameCreation,
+    integratedProgression,
     tier,
     isDirector,
     actionCount: combinedActions.length
