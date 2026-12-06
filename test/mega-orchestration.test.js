@@ -36,7 +36,7 @@ test('UI and scripting can run concurrently after the gameplay contract', () => 
 test('detects cross-discipline work even when a specialist model was selected', () => {
   const request = 'Construye una casa, programa el sistema de monedas, crea un HUD con botones y añade efectos de iluminación';
   assert.deepEqual(inferRequiredSpecialists(request), [
-    'mega-build', 'mega-scripting', 'mega-ui', 'mega-fx', 'mega-gameplay'
+    'mega-build', 'mega-gameplay', 'mega-scripting', 'mega-ui', 'mega-fx'
   ]);
 });
 
