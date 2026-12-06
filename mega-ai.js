@@ -1026,7 +1026,7 @@ function inferRequiredSpecialists(message) {
   const hasUi = /\b(ui|interfaz|hud|menu|tienda|boton|botones|panel|pantalla|inventario visual|barra de progreso|tarjeta)\b/.test(text);
   const hasFx = /\b(vfx|efecto|particula|iluminacion|atmosfera|aura|trail|beam|sonido|musica|ambiente visual)\b/.test(text);
   const hasScripting = /\b(script|scripts|luau|codigo|programar|programacion|interaccion|interacciones|leaderstats|remoteevent|remotefunction|datastore|coins?|monedas?|pasos|recompensa|compras?|guardar datos)\b/.test(text);
-  const hasGameplay = /\b(mecanica|reglas|progresion|economia|recompensa|ronda|niveles?|core loop|bucle de juego|sistema de juego|jugabilidad|mejora comprable)\b/.test(text);
+  const hasGameplay = /\b(mecanica|reglas|progresion|economia|sistema de monedas|recompensa|ronda|niveles?|core loop|bucle de juego|sistema de juego|jugabilidad|mejora comprable)\b/.test(text);
   if (hasBuild) required.push('mega-build');
   if (hasGameplay) required.push('mega-gameplay');
   if (hasScripting) required.push('mega-scripting');
