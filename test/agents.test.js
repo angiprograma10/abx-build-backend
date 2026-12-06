@@ -29,6 +29,7 @@ test('MEGA BUILD contract prioritizes real architecture and asset integration', 
   assert.match(prompt, /subensambles funcionales/i);
   assert.match(prompt, /varias vistas/i);
   assert.match(prompt, /escala, orientación, pivote/i);
+  assert.match(prompt, /estética Roblox clásica STUDS/i);
 });
 
 test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention', () => {
@@ -36,6 +37,8 @@ test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention',
   assert.match(prompt, /core loop completo/i);
   assert.match(prompt, /recompensas duplicadas/i);
   assert.match(prompt, /economía y progresión/i);
+  assert.match(prompt, /multiplicador/i);
+  assert.match(prompt, /ciclo completo mínimo/i);
 });
 
 test('MEGA UI contract covers responsive layouts, visual states and real interactions', () => {
@@ -43,6 +46,7 @@ test('MEGA UI contract covers responsive layouts, visual states and real interac
   assert.match(prompt, /sistema visual coherente/i);
   assert.match(prompt, /móvil y escritorio/i);
   assert.match(prompt, /contrato de cada botón/i);
+  assert.match(prompt, /estética Roblox clásica STUDS/i);
 });
 
 test('agent modules expose stable specialist ids', () => {
