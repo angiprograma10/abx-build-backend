@@ -38,8 +38,8 @@ const CONFIG = Object.freeze({
   maxOutputTokens: 16000,
   geminiTimeoutMs: 180 * 1000, // Hard ceiling; MEGA levels receive tighter per-request limits.
   sessionTtlMs: 6 * 60 * 60 * 1000,
-  maxQueuedActions: 40,
-  maxPlanActions: 30,
+  maxQueuedActions: 60,
+  maxPlanActions: 40,
   pendingPlanTtlMs: 3 * 60 * 1000,
   maxActionPayload: 200000,
   maxScriptLength: 10000,
@@ -3210,5 +3210,6 @@ module.exports = {
   validCode,
   validPluginVersion,
   validPluginCapabilities,
+  validPluginFeatures,
   resolveTrustProxyHops
 };
