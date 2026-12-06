@@ -20,6 +20,7 @@ test('all agents inherit strict visual and truthful Toolbox contracts', () => {
     assert.match(prompt, /no la simules/i);
   }
   assert.match(GLOBAL_VISUAL_RULE, /No uses azul por defecto para todo/i);
+  assert.match(GLOBAL_VISUAL_RULE, /studs nativos en TopSurface/i);
   assert.match(GLOBAL_TOOLBOX_RULE, /no define una acción genérica de búsqueda o inserción/i);
 });
 
@@ -30,6 +31,8 @@ test('MEGA BUILD contract prioritizes real architecture and asset integration', 
   assert.match(prompt, /varias vistas/i);
   assert.match(prompt, /escala, orientación, pivote/i);
   assert.match(prompt, /estética Roblox clásica STUDS/i);
+  assert.match(prompt, /TopSurface e inlets/i);
+  assert.match(prompt, /color explícitos/i);
 });
 
 test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention', () => {
@@ -47,6 +50,15 @@ test('MEGA UI contract covers responsive layouts, visual states and real interac
   assert.match(prompt, /móvil y escritorio/i);
   assert.match(prompt, /contrato de cada botón/i);
   assert.match(prompt, /estética Roblox clásica STUDS/i);
+  assert.match(prompt, /style.studs=true/i);
+  assert.match(prompt, /color por rol/i);
+});
+
+test('MEGA DIRECTOR contract guarantees requirement-level specialist coverage', () => {
+  const prompt = getAgentSystemInstructions('mega-director');
+  assert.match(prompt, /requisitos atómicos/i);
+  assert.match(prompt, /matriz de cobertura requisito/i);
+  assert.match(prompt, /no como bloqueo de especialidad/i);
 });
 
 test('agent modules expose stable specialist ids', () => {
