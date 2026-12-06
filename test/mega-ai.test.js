@@ -895,8 +895,8 @@ test('compacts oversized specialist output internally instead of asking the user
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
   process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-3.6-flash';
-  const oversized = Array.from({length:21}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
-  const compacted = Array.from({length:18}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
+  const oversized = Array.from({length:25}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
+  const compacted = Array.from({length:24}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
   const prompts = [];
   const responses = [
     {reply:'Preparé las piezas.',actions:oversized},
@@ -920,7 +920,7 @@ test('compacts oversized specialist output internally instead of asking the user
     assert.equal(prompts.length,3);
     assert.match(prompts[1].contents.at(-1).parts[0].text,/INTEGRACIÓN INTERNA OBLIGATORIA/);
     assert.match(prompts[2].contents.at(-1).parts[0].text,/AUDITORÍA FINAL INTEGRAL/);
-    assert.equal(result.actions.length,18);
+    assert.equal(result.actions.length,24);
     assert.equal(result.reply,'Auditoría completada.');
   } finally {
     global.fetch = oldFetch;
