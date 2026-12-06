@@ -37,7 +37,7 @@ test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention',
   assert.match(prompt, /core loop completo/i);
   assert.match(prompt, /recompensas duplicadas/i);
   assert.match(prompt, /economía y progresión/i);
-  assert.match(prompt, /multiplicador/i);
+  assert.match(prompt, /multiplicativ/i);
   assert.match(prompt, /sistema completo mínimo/i);
 });
 
