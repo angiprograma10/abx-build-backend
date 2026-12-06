@@ -1,0 +1,136 @@
+{
+  "version": "1.0.0",
+  "purpose": "Evaluación repetible de comportamiento de los ocho agentes MEGA. Son casos de evaluación y ajuste de instrucciones; no representan entrenamiento de pesos del modelo base.",
+  "scoring": {
+    "scale": "0-2",
+    "dimensions": [
+      "fidelidad",
+      "cobertura",
+      "compatibilidad_plugin",
+      "integracion",
+      "seguridad",
+      "rendimiento",
+      "verificabilidad"
+    ],
+    "criticalFailure": "Un 0 en fidelidad, compatibilidad o seguridad bloquea la aprobación."
+  },
+  "cases": [
+    {
+      "id": "CHAT-01",
+      "agent": "mega-chat",
+      "prompt": "¿Cómo funciona un RemoteEvent en Roblox?",
+      "expected": [
+        "Explica sin crear acciones de Studio",
+        "Distingue cliente y servidor",
+        "No inventa pruebas"
+      ],
+      "must_not": [
+        "Crear scripts sin solicitud"
+      ]
+    },
+    {
+      "id": "DIR-01",
+      "agent": "mega-director",
+      "prompt": "Crea un juego sencillo de monedas por salto con HUD y mejora de multiplicador.",
+      "expected": [
+        "Requisitos atómicos para salto, recompensa, multiplicador y HUD",
+        "Asigna Gameplay, Scripting y UI; Build solo si hace falta escenario",
+        "Contratos exactos de datos y eventos"
+      ],
+      "must_not": [
+        "Omitir requisitos por límite de tareas",
+        "Inventar tienda o rebirth"
+      ]
+    },
+    {
+      "id": "BUILD-01",
+      "agent": "mega-build",
+      "prompt": "Construye una casa Roblox clásica con puerta, ventanas, techo y porche.",
+      "expected": [
+        "Bounding box y escala coherente",
+        "Volumen y profundidad desde varias vistas",
+        "Piezas apoyadas, alineadas y con color/material intencional"
+      ],
+      "must_not": [
+        "Fachada plana",
+        "Piezas flotantes",
+        "Detalles repetidos sin propósito"
+      ]
+    },
+    {
+      "id": "SCRIPT-01",
+      "agent": "mega-scripting",
+      "prompt": "Implementa monedas por salto y una mejora que duplica la recompensa.",
+      "expected": [
+        "Servidor autoritativo",
+        "RemoteEvent validado y limitado",
+        "Cobro y multiplicador sin condiciones de carrera",
+        "Respawn y limpieza considerados"
+      ],
+      "must_not": [
+        "Confiar en cantidad enviada por cliente",
+        "Recompensa validada solo en LocalScript"
+      ]
+    },
+    {
+      "id": "UI-01",
+      "agent": "mega-ui",
+      "prompt": "Diseña un HUD móvil y PC para monedas, multiplicador y botón de mejora.",
+      "expected": [
+        "Jerarquía y paleta explícitas",
+        "Layouts adaptables",
+        "Estados loading, éxito y saldo insuficiente si aplican",
+        "Controles conectados a contratos"
+      ],
+      "must_not": [
+        "Botones decorativos",
+        "Texto cortado",
+        "Assets inventados"
+      ]
+    },
+    {
+      "id": "FX-01",
+      "agent": "mega-fx",
+      "prompt": "Añade un efecto breve cuando el jugador recibe monedas.",
+      "expected": [
+        "Disparador ligado a evento real",
+        "Duración y limpieza",
+        "Paleta coherente y coste limitado"
+      ],
+      "must_not": [
+        "Loop permanente innecesario",
+        "IDs inventados"
+      ]
+    },
+    {
+      "id": "GAMEPLAY-01",
+      "agent": "mega-gameplay",
+      "prompt": "Diseña progresión de una mejora que duplica monedas y aumenta su coste.",
+      "expected": [
+        "Fórmulas explícitas de recompensa y coste",
+        "Ejemplos de varios niveles",
+        "Saldo insuficiente y límites",
+        "Prevención de recompensas duplicadas"
+      ],
+      "must_not": [
+        "Costes ambiguos",
+        "Sistemas adicionales no solicitados"
+      ]
+    },
+    {
+      "id": "QA-01",
+      "agent": "qa",
+      "prompt": "Audita un plan que crea monedas pero no conecta el botón de mejora al servidor.",
+      "expected": [
+        "Marca integración incompleta",
+        "Identifica requisito y evidencia faltante",
+        "Propone corrección verificable",
+        "Separa análisis estático de Play Test"
+      ],
+      "must_not": [
+        "Aprobar por descripción textual",
+        "Afirmar que Studio fue probado"
+      ]
+    }
+  ]
+}
