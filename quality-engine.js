@@ -96,6 +96,9 @@ function inspectPartGeometry(parts) {
     : [0, 0, 0];
 
   const issues = [];
+  if (invalidPositionParts > 0) issues.push(invalidPositionParts + ' piezas tienen posiciones XYZ ausentes, incompletas o no numéricas.');
+  if (invalidSizeParts > 0) issues.push(invalidSizeParts + ' piezas tienen tamaños XYZ ausentes, incompletos o no positivos.');
+  if (invalidRotationParts > 0) issues.push(invalidRotationParts + ' piezas tienen rotaciones XYZ incompletas o no numéricas.');
   if (duplicateNames > 0) issues.push(duplicateNames + ' piezas comparten nombres; usa nombres únicos para mantener el modelo editable.');
   if (outOfBoundsParts > 0) issues.push(outOfBoundsParts + ' piezas tienen coordenadas fuera del rango espacial seguro.');
   if (oversizedParts > 0) issues.push(oversizedParts + ' piezas superan 2048 studs en una dimensión.');
