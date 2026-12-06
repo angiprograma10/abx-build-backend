@@ -42,7 +42,7 @@ test('passes verified STUDS, color, queue and action-memory features to MEGA age
     features: [
       'NATIVE_STUD_SURFACES', 'STUD_UI_ACCENTS',
       'SEMANTIC_COLOR_FALLBACKS', 'RGB_COLOR_SUPPORT',
-      'QUEUE_AUTO_CONTINUE', 'QUEUE_PROGRESS_UI', 'ACTION_RESULT_MEMORY'
+      'QUEUE_AUTO_CONTINUE', 'QUEUE_PROGRESS_UI', 'ACTION_RESULT_MEMORY', 'BUILD_QUALITY_AUDIT'
     ]
   });
   assert.match(context, /superficies STUDS\/INLET nativas/i);
@@ -51,4 +51,7 @@ test('passes verified STUDS, color, queue and action-memory features to MEGA age
   assert.match(context, /RGB \[r,g,b\]/i);
   assert.match(context, /avanza automáticamente/i);
   assert.match(context, /memoria de sesión/i);
+  assert.match(context, /AUDIT_BUILD_QUALITY/i);
+  assert.match(context, /solo lectura/i);
+  assert.match(context, /no como prueba de Play Test/i);
 });
