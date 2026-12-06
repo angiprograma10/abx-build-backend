@@ -926,7 +926,7 @@ test('compacts oversized specialist output internally instead of asking the user
 });
 
 
-test('routes a new step-reward game through Director, gameplay, scripting, and UI', async () => {
+test('routes a new step-reward game through Director, build, gameplay, scripting, and UI', async () => {
   const oldUrl = process.env.MEGA_INFERENCE_URL;
   const oldKey = process.env.GEMINI_API_KEY;
   const oldModel = process.env.MEGA_BOOTSTRAP_MODEL;
@@ -940,11 +940,13 @@ test('routes a new step-reward game through Director, gameplay, scripting, and U
       reply: 'Plan de juego completo.',
       projectBrief: 'Juego de pasos con monedas y HUD.',
       tasks: [
+        { specialist: 'mega-build', task: 'Prepara el espacio de juego y el spawn.', dependsOn: [] },
         { specialist: 'mega-gameplay', task: 'Define los pasos válidos y la recompensa por paso.', dependsOn: [] },
         { specialist: 'mega-scripting', task: 'Implementa la lógica de servidor y actualización de estado.', dependsOn: [] },
         { specialist: 'mega-ui', task: 'Construye el HUD de pasos y monedas con feedback de recompensa.', dependsOn: [] }
       ]
     },
+    { reply: 'Entorno del juego listo.', actions: [] },
     { reply: 'Reglas del juego listas.', actions: [] },
     { reply: 'Sistema de pasos y monedas listo.', actions: [] },
     { reply: 'HUD y feedback listos.', actions: [] }
@@ -972,14 +974,14 @@ test('routes a new step-reward game through Director, gameplay, scripting, and U
       signal: undefined
     });
 
-    assert.equal(requests.length, 4, 'Director should coordinate three required specialists');
+    assert.equal(requests.length, 5, 'Director should coordinate four core specialists');
     assert.deepEqual(
       result.agentTrace.map(agent => agent.specialist),
-      ['mega-gameplay', 'mega-scripting', 'mega-ui']
+      ['mega-build', 'mega-gameplay', 'mega-scripting', 'mega-ui']
     );
     assert.match(requests[0].contents.at(-1).parts[0].text, /INTELIGENCIA DE JUEGO/);
     assert.match(requests[0].systemInstruction.parts[0].text, /MODO CREATE DETECTADO/);
-    assert.match(requests[3].systemInstruction.parts[0].text, /MODO CREATE DETECTADO/);
+    assert.match(requests[4].systemInstruction.parts[0].text, /MODO CREATE DETECTADO/);
     assert.equal(result.actions.length, 0);
   } finally {
     global.fetch = oldFetch;
