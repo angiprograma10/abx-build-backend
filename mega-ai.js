@@ -202,7 +202,7 @@ const MEGA_TIERS = Object.freeze({
     requiresPaidPlan: true,
     note: 'Proyectos completos con planificación profunda, integración y auditoría reforzada.',
     maxTasks: 5,
-    maxActions: 30,
+    maxActions: 40,
     directorTokens: 4500,
     specialistTokens: 10500,
     qaPasses: 2,
@@ -377,9 +377,9 @@ const MEGA_PLUGIN_ACTION_GUIDE = [
   'VFX Y AUDIO: CREATE_HIGHLIGHT {target}; CREATE_PARTICLE_EMITTER {target,rate,lifeMin,lifeMax,speedMin,speedMax}; CREATE_BEAM {part0,part1}; CREATE_TRAIL {part0}; CREATE_SOUND_GROUP {name}; CREATE_SOUNDSCAPE {sounds:[{name,category,soundId}]}; CREATE_SOUND_EMITTER {target,soundId}; CREATE_ANIMATION_SET {animations:[{name,animationId}]}; CREATE_DECAL/TEXTURE {target,texture,face}; CREATE_SURFACE_APPEARANCE {target,colorMap,normalMap,roughnessMap,metalnessMap}; CREATE_ATMOSPHERE; CREATE_POST_EFFECT {className,...}. Never invent asset IDs.',
   'FÍSICA Y EDICIÓN: SET_COLLISION_GROUP {groupName,targets}; SET_COLLISION_RELATIONSHIP {group0,group1,collidable}; BATCH_SET_PROPERTIES {targets,properties}; SET_SELECTION_MATERIAL/COLOR/ANCHORED/COLLISION/TRANSPARENCY/REFLECTANCE/SCALE; OFFSET_SELECTION {offset}; ROTATE_SELECTION {degrees}; DUPLICATE_SELECTION {offset}; RENAME_INSTANCES {targets,prefix,suffix}. Selection actions use the actual current Studio selection.',
   'INSPECCIÓN Y QA: INSPECT_HIERARCHY {target}; INSPECT_MODEL_BOUNDS {target}; INSPECT_SELECTION_REPORT; CREATE_PROJECT_MANIFEST; REPORT_PERFORMANCE; AUDIT_SCRIPTS_EXTENDED; AUDIT_GUI_RESPONSIVE; REPORT_WORLD_BOUNDS; REPORT_COLLECTION_TAGS; REPORT_LIGHTING; REPORT_SOUNDS; REPORT_TERRAIN; FIND_BY_ATTRIBUTE {attribute,roots,limit}. Structural reports are not FPS measurements, runtime tests or malware verdicts.',
-  'CONSTRUCCIÓN v10.4: CREATE_LADDER {height,position,width,count}; CREATE_FENCE {length,height,position,postCount,railCount}; CREATE_RAMP {length,width,height,position,addSideRails}; CREATE_ROAD_SEGMENT {start,finish,width,lanes}; CREATE_ARCHWAY {width,height,position}; CREATE_DOOR_ASSEMBLY {width,height,position}; CREATE_WINDOW_ASSEMBLY {width,height,position}; CREATE_WAYPOINT_SET {points:[{position,label}]}; CREATE_PLATFORM_COURSE {points,platformSize}. These create geometry/markers, not gameplay behavior.',
-  'UI v10.4: CREATE_UI_TOOLTIP {parent,text}; CREATE_UI_MODAL {parent,title,body}; CREATE_UI_NAVBAR {parent,items}; CREATE_UI_NOTIFICATION_STACK {parent}. These are visual layouts only; wire interaction in LocalScripts.',
-  'DIAGNÓSTICO v10.4: REPORT_DUPLICATE_GEOMETRY, REPORT_UNANCHORED_PARTS and REPORT_EMPTY_FOLDERS are read-only heuristics. OPTIMIZE_SELECTION_RENDERING applies only explicitly supplied settings to current selection; inspect collision/touch behavior after use.',
+  'CONSTRUCCIÓN v10.5: CREATE_LADDER {height,position,width,count}; CREATE_FENCE {length,height,position,postCount,railCount}; CREATE_RAMP {length,width,height,position,addSideRails}; CREATE_ROAD_SEGMENT {start,finish,width,lanes}; CREATE_ARCHWAY {width,height,position}; CREATE_DOOR_ASSEMBLY {width,height,position}; CREATE_WINDOW_ASSEMBLY {width,height,position}; CREATE_WAYPOINT_SET {points:[{position,label}]}; CREATE_PLATFORM_COURSE {points,platformSize}. These create geometry/markers, not gameplay behavior.',
+  'UI v10.5: CREATE_UI_TOOLTIP {parent,text}; CREATE_UI_MODAL {parent,title,body}; CREATE_UI_NAVBAR {parent,items}; CREATE_UI_NOTIFICATION_STACK {parent}. These are visual layouts only; wire interaction in LocalScripts.',
+  'DIAGNÓSTICO v10.5: REPORT_DUPLICATE_GEOMETRY, REPORT_UNANCHORED_PARTS and REPORT_EMPTY_FOLDERS are read-only heuristics. OPTIMIZE_SELECTION_RENDERING applies only explicitly supplied settings to current selection; inspect collision/touch behavior after use.',
   'META-ACCIONES: LIST_EXTENDED_CAPABILITIES, LIST_EXTENDED_CONTRACTS, LIST_EXTENDED_PLAYBOOKS, LIST_EXTENDED_RECIPES, REPORT_EXTENDED_CONTRACT_SUMMARY, RUN_EXTENDED_SELF_TESTS and REPORT_EXTENDED_REGRESSION_MATRIX are diagnostic actions. They do not create gameplay content.',
   'REGLA DE IMPLEMENTACIÓN: config/scaffold/marker/catalog means data or structure only. For a working feature, delegate server/client scripts, connect remotes/events, bind UI and test the real gameplay. Server owns currency, purchases, inventory, damage, checkpoints, progression and teleports. Never represent a scaffold as a complete system.',
   'CONTINUIDAD: inspect and reuse existing objects, systems, paths and values. Prefer one focused action over rebuilding. Never delete unrelated content. Use exact action contracts and no undocumented action names. Respect maximum 40 actions per plan and per-handler caps.'
@@ -1383,7 +1383,7 @@ async function generateMegaResponse({
     (Boolean(tier) && !fastSpecialist);
   const actionLimit = tier ? Math.min(maxActions, Math.max(tier.maxActions, (newGameCreation || integratedProgression) ? 16 : tier.maxActions)) : maxActions;
   const taskLimit = Math.min(5, tier
-    ? Math.max(tier.maxTasks, newGameCreation ? 4 : (integratedProgression ? 3 : requiredSpecialists.length))
+    ? Math.max(tier.maxTasks, newGameCreation ? 4 : 0, integratedProgression ? 3 : 0, requiredSpecialists.length)
     : 5);
   const tierSystemInstruction = (tier
     ? systemInstruction + '\n\nPERFIL DE BOT ' + tier.name.toUpperCase() + ':\n' +
