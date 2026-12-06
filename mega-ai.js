@@ -479,8 +479,10 @@ function getHuggingFaceToken() {
 function getOwnModelId(roleId = '') {
   const role = MEGA_ROLES[roleId];
   const roleModel = role && role.env ? process.env[role.env] : '';
+  const qaModel = roleId === 'qa' ? process.env.MEGA_QA_MODEL || process.env.MEGA_DIRECTOR_MODEL : '';
   return String(
     roleModel ||
+    qaModel ||
     process.env.MEGA_MODEL_ID ||
     process.env.MEGA_BASE_MODEL ||
     process.env.MEGA_HF_MODEL ||
@@ -490,9 +492,11 @@ function getOwnModelId(roleId = '') {
 
 function getGeminiRoleModel(roleId = '') {
   const role = MEGA_ROLES[roleId];
-  const configured = role && role.env
-    ? process.env[role.env] || process.env.GEMINI_MODEL || ''
-    : process.env.GEMINI_MODEL || '';
+  const configured = roleId === 'qa'
+    ? process.env.MEGA_QA_MODEL || process.env.MEGA_DIRECTOR_MODEL || process.env.GEMINI_MODEL || ''
+    : role && role.env
+      ? process.env[role.env] || process.env.GEMINI_MODEL || ''
+      : process.env.GEMINI_MODEL || '';
   return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
 }
 
@@ -514,7 +518,7 @@ function getMegaEndpoint() {
     (mode === 'huggingface-router' || mode === 'auto') &&
     process.env.MEGA_HF_ALLOW_PAID === 'true' &&
     getHuggingFaceToken() &&
-    getOwnModelId('mega-build')
+    Object.keys(MEGA_ROLES).some(roleId => Boolean(getOwnModelId(roleId)))
   ) {
     return HF_CHAT_COMPLETIONS_URL;
   }
@@ -527,7 +531,7 @@ function isHuggingFaceRouter(endpoint) {
 
 function getRoleModel(modelId) {
   if (getMegaEndpoint()) {
-    return getOwnModelId(modelId) || 'mega-roblox-core';
+    return getOwnModelId(modelId) || getOwnModelId('mega-build') || 'mega-roblox-core';
   }
   return getGeminiRoleModel(modelId);
 }
