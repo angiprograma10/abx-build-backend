@@ -1019,9 +1019,9 @@ function isNewGameCreationRequest(message) {
 
 function isIntegratedProgressionRequest(message) {
   const text = String(message || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const hasRewardOrCurrency = /\\b(coins?|monedas?|dinero|puntos?|recompensa)\\b/.test(text);
-  const hasProgressEvent = /\\b(paso|pasos|caminar|andar|saltar|salto|click|clic|recolectar|recoger)\\b/.test(text);
-  const hasUpgrade = /\\b(mejora|mejorar|upgrade|multiplicador|multiplicar|x2|doble|duplic|coste|costo|comprar|compra)\\b/.test(text);
+  const hasRewardOrCurrency = /\b(coins?|monedas?|dinero|puntos?|recompensa)\b/.test(text);
+  const hasProgressEvent = /\b(paso|pasos|caminar|andar|saltar|salto|click|clic|recolectar|recoger)\b/.test(text);
+  const hasUpgrade = /\b(mejora|mejorar|upgrade|multiplicador|multiplicar|x2|doble|duplic|coste|costo|comprar|compra)\b/.test(text);
   return hasRewardOrCurrency && hasProgressEvent && hasUpgrade;
 }
 
