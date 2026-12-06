@@ -1155,11 +1155,11 @@ function isComplexGeometryRequest(message) {
 }
 
 function getConfiguredQaPasses({ fastSpecialist, newGameCreation, integratedProgression, tier, isDirector, actionCount }) {
-  // MEGA BUILD receives a semantic integration review even on the fast lane.
-  // Its deterministic geometry gate catches measurable defects, while QA
-  // checks whether the structure actually satisfies the requested design.
-  if (fastSpecialist) return ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist) ? 1 : 0;
-  if (newGameCreation || integratedProgression) return 1;
+  // Every tier receives at least its configured quality gate, including the fast lane.
+  // Complex geometry can still schedule targeted repair passes independently.
+  if (fastSpecialist || newGameCreation || integratedProgression) {
+    return tier ? Math.min(2, tier.qaPasses) : (fastSpecialist && ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist) ? 1 : 0);
+  }
   return tier ? Math.min(2, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
 }
 
