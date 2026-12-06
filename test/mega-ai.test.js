@@ -1215,3 +1215,79 @@ test('uses Gemini only as a temporary fallback when the MEGA-owned endpoint is u
     }
   }
 });
+
+
+
+test('routes MEGA requests through the queued Hugging Face Space API protocol', async () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_PROTOCOL','MEGA_INFERENCE_URL',
+    'MEGA_INFERENCE_API_KEY','MEGA_MODEL_ID','MEGA_BUILD_MODEL',
+    'GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK','HF_TOKEN','MEGA_HF_ALLOW_PAID'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  const calls = [];
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'custom';
+    process.env.MEGA_INFERENCE_PROTOCOL = 'gradio-space';
+    process.env.MEGA_INFERENCE_URL = 'https://angiblox-mega.hf.space';
+    process.env.MEGA_INFERENCE_API_KEY = 'hf-test-read-token';
+    process.env.MEGA_MODEL_ID = 'Angiblox/mega-roblox-core';
+    process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'false';
+
+    global.fetch = async (url, options = {}) => {
+      calls.push({ url: String(url), options });
+      if (options.method === 'POST') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ event_id: 'test-event-123' })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => (
+          'event: complete\\ndata: ' +
+          JSON.stringify([{
+            choices: [{
+              message: {
+                content: JSON.stringify({ reply: 'Respuesta de MEGA Space', actions: [] })
+              }
+            }]
+          }]) +
+          '\\n\\n'
+        )
+      };
+    };
+
+    const result = await mega.generateMegaResponse({
+      selectedModel: 'mega-build',
+      message: 'Analiza esta construcción',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      signal: undefined
+    });
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, 'https://angiblox-mega.hf.space/gradio_api/call/generate_chat');
+    assert.equal(calls[0].options.headers.Authorization, 'Bearer hf-test-read-token');
+    assert.deepEqual(calls[1].url, 'https://angiblox-mega.hf.space/gradio_api/call/generate_chat/test-event-123');
+    const requestData = JSON.parse(calls[0].options.body).data;
+    assert.equal(Array.isArray(requestData[0]), true);
+    assert.equal(requestData[0].some(item => item.role === 'system'), true);
+    assert.equal(requestData[3], 2048);
+    assert.equal(result.reply, 'Respuesta de MEGA Space');
+    assert.equal(result.agentTrace[0].provider, 'mega-huggingface-space');
+    assert.equal(result.inference.specialistsOnOwnEngine, 1);
+    assert.equal(result.inference.usedTemporaryGeminiFallback, false);
+  } finally {
+    global.fetch = oldFetch;
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
