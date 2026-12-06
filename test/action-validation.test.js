@@ -101,3 +101,66 @@ test('trust proxy defaults to one hop on Render and remains configurable', () =>
   assert.equal(resolveTrustProxyHops('invalid', true), 1);
   assert.equal(resolveTrustProxyHops('99', false), 0);
 });
+
+
+test('uses semantic material/name color when a visual part omits color', () => {
+  const glass = validateAction({
+    type: 'CREATE_PART', name: 'ShopWindowGlass', material: 'Glass',
+    size: [4, 3, 0.2], position: [0, 5, 0]
+  });
+  const timber = validateAction({
+    type: 'CREATE_PART', name: 'WoodenDoor', material: 'Wood',
+    size: [2, 4, 0.5], position: [0, 3, 0]
+  });
+  assert.equal(glass.color, 'pastel light blue');
+  assert.equal(timber.color, 'pastel brown');
+});
+
+test('accepts explicit RGB Color3 arrays for model parts', () => {
+  const action = validateAction({
+    type: 'CREATE_MODEL_BLUEPRINT', name: 'RGBModel', parent: 'Workspace',
+    objects: [{
+      name: 'AccentPart', size: [2, 2, 2], position: [0, 3, 0],
+      color: [255, 115, 35], material: 'SmoothPlastic', shape: 'Block'
+    }]
+  });
+  assert.ok(action);
+  assert.deepEqual(action.objects[0].color, [255, 115, 35]);
+});
+
+test('preserves validated STUDS styling metadata on GUI tree nodes', () => {
+  const action = validateAction({
+    type: 'CREATE_TREE', parent: 'StarterGui',
+    root: {
+      className: 'ScreenGui', name: 'StudsTestGui',
+      children: [{
+        className: 'Frame', name: 'MainPanel',
+        properties: {Size: [0, 400, 0, 300]},
+        style: {
+          studs: true, cornerRadius: 6, stroke: [240, 150, 65],
+          strokeThickness: 1.5, padding: 10,
+          studColor: 'medium stone grey'
+        }
+      }]
+    }
+  });
+  assert.ok(action);
+  assert.equal(action.root.children[0].style.studs, true);
+  assert.equal(action.root.children[0].style.cornerRadius, 6);
+  assert.deepEqual(action.root.children[0].style.stroke, [240, 150, 65]);
+  assert.equal(action.root.children[0].style.studColor, 'medium stone grey');
+});
+
+test('rejects invalid STUDS UI style metadata instead of forwarding it', () => {
+  const action = validateAction({
+    type: 'CREATE_TREE', parent: 'StarterGui',
+    root: {
+      className: 'ScreenGui',
+      children: [{
+        className: 'Frame', name: 'MainPanel',
+        style: {studs: 'yes'}
+      }]
+    }
+  });
+  assert.equal(action, null);
+});
