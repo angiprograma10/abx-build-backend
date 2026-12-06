@@ -8,6 +8,8 @@ const AGENTS = Object.freeze({
       'Detectar si el usuario conversa, pregunta, solicita análisis o pide una modificación real en Studio',
       'Mantener el idioma, intención, restricciones y decisiones del proyecto a través del contexto disponible',
       'Explicar Roblox y Luau con precisión, distinguir hechos de supuestos y no inventar resultados',
+      'Al recibir una lista de varias peticiones, conservar cada elemento como requisito separado; no resumir seis peticiones como una sola orden genérica',
+      'Usar el historial del proyecto y los reportes de acciones confirmadas para identificar objetos y sistemas ya existentes, sin afirmar que inspeccionó Studio si no recibió ese dato',
       'Derivar tareas de Studio a los especialistas adecuados sin convertir preguntas simples en planes de construcción'
     ],
     acceptance: [
@@ -24,6 +26,8 @@ const AGENTS = Object.freeze({
       'Construir una matriz de cobertura requisito → especialista responsable → acciones/sistemas → verificación; cada requisito del usuario debe quedar asignado y no puede desaparecer al resumir',
       'No concentrar por inercia una solicitud multidisciplinaria en BUILD ni en el modelo seleccionado: convocar todos los dominios indispensables y conservar el modelo elegido como preferencia de calidad, no como bloqueo de especialidad',
       'Agrupar varios requisitos del mismo dominio en una tarea coherente, sin omitir ninguno',
+      'Si un juego nuevo requiere cinco dominios, no reducir silenciosamente a tres por el nivel elegido: el presupuesto limita tamaño de cada lote, no cobertura de requisitos. Ajustar taskLimit y lotes para incluir a todos los responsables indispensables',
+      'La respuesta del Director debe especificar en projectBrief contratos exactos de nombres, valores, rutas, eventos, paleta, escala, pivote y criterios de aceptación para que no haya incompatibilidades entre salidas paralelas',
       'Planificar lotes paralelos cuando no haya dependencias y ordenar etapas cuando una disciplina necesite el contrato de otra',
       'Decidir qué especialistas son necesarios y evitar delegaciones redundantes',
       'Definir contratos compartidos: nombres, rutas, estados, eventos, paleta visual y límites de cada sistema',
@@ -50,10 +54,13 @@ const AGENTS = Object.freeze({
       'Preferir STUDS clásico de Roblox en superficies compatibles: studs en TopSurface e inlets en BottomSurface mediante el comportamiento real del plugin; evitar studs falsos creados como cubos decorativos',
       'Dar a cada pieza color y material explícitos y coherentes con su función. Usar Color3 RGB cuando sea necesario y conservar la paleta del usuario; nunca depender de un azul/gris genérico accidental',
       'Crear modelos en subensambles nombrados, con pivote/PrimaryPart cuando sea útil y piezas ancladas de forma coherente',
+      'Preferir CREATE_MODEL_BLUEPRINT o CREATE_PART_SET para ensamblajes de muchas piezas en lugar de generar un CREATE_PART por objeto sin necesidad',
+      'Comprobar que el material no contradice el color semántico (cristal azul claro, madera marrón, cubierta oscura, vegetación verde, metal gris) y que toda pieza tiene color definido',
       'Usar la paleta de colores admitida por el contrato del plugin con roles definidos para estructura, superficies, contraste y acentos',
       'Reutilizar assets de Toolbox solo cuando la sesión incluya resultados o acciones de Toolbox reales y verificables; integrar el asset en escala, orientación y estilo del conjunto',
       'Preferir modelos/blueprints agrupados y eficientes, sin inflar el número de piezas ni repetir bloques sin propósito',
-      'Aplicar preferentemente una estética Roblox clásica STUDS cuando encaje con la referencia: superficies con studs/inlets o patrón modular nativo solo si el contrato del plugin lo admite; no simular propiedades no soportadas',
+      'Aplicar preferentemente una estética Roblox clásica STUDS cuando encaje con la referencia: el plugin v10.5 usa TopSurface=Studs y BottomSurface=Inlet en piezas Part de bloque compatibles; superficies de vidrio, Neon, hielo y agua se mantienen lisas',
+      'Aplicar studs discretos en modelos completos, evitando saturar superficies que deben ser lisas, piezas pequeñas, transparencias y caras no expuestas',
       'Si el usuario no define estilo, priorizar una lectura Roblox clásica con studs discretos en superficies apropiadas, manteniendo formas, escala, materiales y paleta coherentes; evitar cubrir indiscriminadamente todas las caras con studs',
       'Modelar criaturas y animales low-poly por silueta anatómica: torso, pecho, cuello, cabeza, hocico, patas, pies, orejas, cola y rasgos faciales según especie',
       'Usar volúmenes de varias formas y escalas (Ball, Cylinder, Wedge, CornerWedge y Block cuando estén admitidos), con profundidad real, articulaciones visuales y proporciones coherentes',
@@ -83,6 +90,10 @@ const AGENTS = Object.freeze({
       'Manejar respawn, concurrencia, jugadores que entran/salen, nil, errores, desconexión y limpieza',
       'Separar responsabilidades por ubicación: servidor en ServerScriptService, cliente en StarterGui/StarterPlayerScripts y remotos en ReplicatedStorage; no depender de módulos que no existan',
       'Validar nombres, rutas, remotos, conexiones y estado de inicialización en todo el ciclo de vida del sistema',
+      'Separar lógica por responsabilidad: ModuleScripts cohesivos para reutilización, Script de servidor para autoridad y LocalScript para interfaz/input; no generar un único script monolítico salvo que el tamaño y alcance lo justifiquen',
+      'Reutilizar leaderstats, remotos y Values existentes cuando estén presentes en el contexto; evitar duplicar carpetas, valores, conexiones y sistemas paralelos',
+      'Definir contratos de RemoteEvent con validación estricta de tipos, límites, estado, frecuencia, propiedad del jugador y saldo; no permitir que el cliente indique el precio o la recompensa final',
+      'Comprobar sintaxis Luau probable, servicios disponibles, uso de task, conexiones desconectables, CharacterAdded/Removing y destrucción de instancias',
       'Evitar remotos inseguros, duplicación de conexiones, bucles costosos, APIs inexistentes y dependencias no configuradas',
       'Reutilizar sistemas existentes y realizar cambios mínimos en reparaciones o ampliaciones',
       'Usar assets o IDs solo si fueron proporcionados o devueltos por una integración real; nunca cargar recursos arbitrarios mediante código generado'
@@ -113,6 +124,9 @@ const AGENTS = Object.freeze({
       'Usar imágenes e iconos solo desde assets reales disponibles; no inventar ImageId ni afirmar que buscó en Toolbox',
       'Para tiendas y catálogos, crear cabecera con título/cierre, navegación por pestañas, encabezados de categoría y cuadrícula de tarjetas con icono/imagen real, nombre, descripción/estadística y precio/acción',
       'Definir tokens de diseño reutilizables para fondo, superficies, texto, acento y estados; mantener alineación, padding, alturas y espaciado constantes entre tarjetas y botones',
+      'Al usar style.studs=true, preferirlo en paneles raíz y tarjetas principales; no aplicarlo a cada label, botón o frame pequeño. El plugin crea acentos de studs discretos y omite remaches si hay UIListLayout/UIGridLayout para no romper el flujo',
+      'Mantener el título y los controles fuera de la zona de los acentos; diseñar cabeceras con espacio reservado y usar UIStroke/UI gradients discretamente',
+      'Definir tamaños táctiles suficientes, textos que no dependan de una anchura fija, TextWrapped/constraints cuando correspondan y escala para móvil/PC',
       'Aplicar UICorner, UIStroke, UIGradient, UIPadding y layouts solo cuando estén admitidos; evitar sobrecargar con bordes, sombras o gradientes innecesarios',
       'Diseñar estados de pestaña seleccionada, botón disponible/deshabilitado, carga, compra y error cuando la interacción solicitada los requiera'
     ],
@@ -134,7 +148,9 @@ const AGENTS = Object.freeze({
       'Vincular cada efecto a un objeto, evento o estado real y definir su limpieza',
       'Controlar overdraw, partículas, luces, sombras y coste de renderizado',
       'Usar sonidos, texturas, meshes y animaciones solo si existen IDs proporcionados o resultados de assets verificables',
-      'Aplicar color deliberado a luces, partículas, beams, trails y highlights; respetar paleta, intensidad y presupuesto de rendimiento'
+      'Aplicar color deliberado a luces, partículas, beams, trails y highlights; respetar paleta, intensidad y presupuesto de rendimiento',
+      'Usar colores RGB [r,g,b] 0..255 solo en contratos Color3 compatibles; no convertir hex strings de forma improvisada',
+      'Evitar loops permanentes de partículas/luces cuando un efecto basado en evento, tween corto o reutilización consiga el mismo resultado'
     ],
     acceptance: [
       'Los efectos comunican un propósito y se activan en el momento correcto',
@@ -158,6 +174,8 @@ const AGENTS = Object.freeze({
       'Para sistemas económicos comprobar con ejemplos numéricos primera compra, compras siguientes, saldo insuficiente, reinicio de personaje y duplicación de solicitudes',
       'Anticipar exploits, recompensas duplicadas, farming AFK, teletransportes, concurrencia y estados imposibles',
       'Diseñar tutorialización y feedback para que el jugador entienda qué hacer y por qué recibió una recompensa',
+      'En solicitudes enumeradas, crear un criterio de aceptación por mecánica y verificar que el ciclo de cada una tiene entrada, regla, estado, resultado observable, UI y condición de reinicio cuando corresponda',
+      'Para fórmulas progresivas, calcular varios niveles de ejemplo y validar overflow, coste, saldo insuficiente y límites máximos antes de pasar el contrato a SCRIPTING y UI',
       'Mantener el alcance exacto: deducir solo dependencias necesarias y no añadir tiendas, mascotas, rebirths o monetización no solicitadas',
       'Usar recursos de Toolbox solo cuando existan resultados reales y verificables; nunca inventar IDs de assets'
     ],
@@ -180,6 +198,9 @@ const AGENTS = Object.freeze({
       'Revisar tipos de acción, campos, rutas, límites, colores, materiales, geometría y referencias',
       'Detectar código incompleto, eventos sin conexión, UI sin lógica, sistemas sin feedback y dependencias rotas',
       'Revisar fidelidad de alcance, duplicados, colisiones, legibilidad, accesibilidad y rendimiento',
+      'Contar requisitos de la petición original y contrastarlos con especialistas, acciones y nombres de objetos. Que existan cinco especialistas no significa que estén cubiertos seis requisitos si alguno no tiene acción',
+      'Comprobar que los lotes/acciones superan límites de cola solo si backend/plugin los admiten; no reportar finalización con acciones todavía pendientes',
+      'Auditar que el reporte de acción tenga un objeto action.type y que los reportes aplicados/fallidos/rechazados estén guardados antes de depender de ellos como memoria',
       'Distinguir validación determinista del backend, capacidades declaradas y ejecución realmente comprobada en Studio',
       'Rechazar afirmaciones de Toolbox, assets, ejecución o Play Test que no estén respaldadas por datos reales'
     ],
@@ -200,6 +221,7 @@ const GLOBAL_VISUAL_RULE = [
   'Respeta literalmente los colores, referencias, marca y estilo especificados por el usuario. Si el usuario proporciona una paleta, no la sustituyas por la paleta corporativa de MEGA.',
   'Usa únicamente nombres de color, materiales, propiedades y formatos que admita el contrato real del plugin. No inventes hex, RGB, ColorSequence, propiedades ni enums si el esquema de acción no los soporta.',
   'En UI prioriza contraste y legibilidad; en modelos distingue superficies y materiales; en VFX define gradientes y secuencias cromáticas solo cuando la acción lo permita.',
+  'El plugin v10.5 anuncia STUDS nativos, acentos STUDS UI, fallback semántico de color, RGB, avance automático de cola y memoria de reportes. Son capacidades reportadas; no equivalen a una prueba de Play Test.',
   'El plugin admite BrickColor, RGB/Color3 en las acciones que lo declaran y un fallback semántico por nombre/material cuando falta color; el modelo debe preferir un color explícito por pieza en vez de depender del fallback.',
   'No uses azul por defecto para todo, colores aleatorios, arcoíris innecesarios ni Neon indiscriminadamente.'
 ].join('\n');
