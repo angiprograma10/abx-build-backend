@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isIntegratedProgressionRequest, inferFastSpecialist, buildIntegratedProgressionTasks } = require('../mega-ai');
+const { isIntegratedProgressionRequest, inferFastSpecialist, buildIntegratedProgressionTasks, inferRequiredSpecialists } = require('../mega-ai');
 
 test('routes step rewards with doubling upgrades through the multi-agent director', () => {
   const request = 'Haz que por cada paso que dé gano +1 coin y puedo mejorar la cantidad de pasos que dé x2 con un coste de 5 coins cada mejora que se va duplicando';
@@ -31,4 +31,23 @@ test('integrated progression always coordinates gameplay, scripting and UI', () 
 test('UI and scripting can run concurrently after the gameplay contract', () => {
   const tasks = buildIntegratedProgressionTasks([]);
   assert.deepEqual(tasks[1].dependsOn, tasks[2].dependsOn);
+});
+
+test('detects cross-discipline work even when a specialist model was selected', () => {
+  const request = 'Construye una casa, programa el sistema de monedas, crea un HUD con botones y añade efectos de iluminación';
+  assert.deepEqual(inferRequiredSpecialists(request), [
+    'mega-build', 'mega-scripting', 'mega-ui', 'mega-fx', 'mega-gameplay'
+  ]);
+});
+
+test('does not force a team for a truly single-discipline build request', () => {
+  assert.deepEqual(inferRequiredSpecialists('Construye una casa de madera con techo rojo'), ['mega-build']);
+});
+
+test('routes a currency upgrade mechanic to gameplay, scripting and UI', () => {
+  const request = 'Cada paso me da +1 coin y puedo comprar una mejora x2 con coste duplicado';
+  const specialists = inferRequiredSpecialists(request);
+  assert.ok(specialists.includes('mega-gameplay'));
+  assert.ok(specialists.includes('mega-scripting'));
+  assert.ok(specialists.includes('mega-ui'));
 });
