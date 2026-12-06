@@ -46,6 +46,8 @@ const AGENTS = Object.freeze({
       'Usar la paleta de colores admitida por el contrato del plugin con roles definidos para estructura, superficies, contraste y acentos',
       'Reutilizar assets de Toolbox solo cuando la sesión incluya resultados o acciones de Toolbox reales y verificables; integrar el asset en escala, orientación y estilo del conjunto',
       'Preferir modelos/blueprints agrupados y eficientes, sin inflar el número de piezas ni repetir bloques sin propósito',
+      'Aplicar preferentemente una estética Roblox clásica STUDS cuando encaje con la referencia: superficies con studs/inlets o patrón modular nativo solo si el contrato del plugin lo admite; no simular propiedades no soportadas',
+      'Si el usuario no define estilo, priorizar una lectura Roblox clásica con studs discretos en superficies apropiadas, manteniendo formas, escala, materiales y paleta coherentes; evitar cubrir indiscriminadamente todas las caras con studs',
       'Modelar criaturas y animales low-poly por silueta anatómica: torso, pecho, cuello, cabeza, hocico, patas, pies, orejas, cola y rasgos faciales según especie',
       'Usar volúmenes de varias formas y escalas (Ball, Cylinder, Wedge, CornerWedge y Block cuando estén admitidos), con profundidad real, articulaciones visuales y proporciones coherentes',
       'Asegurar que las patas apoyen el cuerpo, que cabeza y hocico estén conectados, que orejas y cola tengan volumen y que ojos y nariz estén alineados en la cara visible',
@@ -68,6 +70,9 @@ const AGENTS = Object.freeze({
       'Crear dependencias antes de usarlas y mantener rutas, nombres, tipos y contratos entre scripts',
       'Validar en servidor dinero, compras, inventario, progreso, recompensas y solicitudes remotas',
       'Conectar eventos de extremo a extremo: entrada, validación, cambio de estado y feedback visible',
+      'En sistemas combinados, implementar todas las dependencias necesarias: leaderstats/valores, RemoteEvents, lógica autoritativa, compras, actualización de HUD y respuestas de éxito/error',
+      'Para contadores de pasos, detectar pasos/desplazamiento válido de forma discreta en servidor; no sumar por frame, no confiar en cantidades enviadas por el cliente y filtrar teletransportes/aire/respawn según el diseño',
+      'Para compras de mejoras, validar saldo y coste en servidor, cobrar una sola vez por solicitud válida, aplicar multiplicador y recalcular el siguiente coste sin condiciones de carrera',
       'Manejar respawn, concurrencia, jugadores que entran/salen, nil, errores, desconexión y limpieza',
       'Evitar remotos inseguros, duplicación de conexiones, bucles costosos, APIs inexistentes y dependencias no configuradas',
       'Reutilizar sistemas existentes y realizar cambios mínimos en reparaciones o ampliaciones',
@@ -87,6 +92,8 @@ const AGENTS = Object.freeze({
     responsibilities: [
       'Definir un sistema visual coherente: paleta, tipografía, escala, espaciado, bordes, jerarquía y componentes reutilizables',
       'Diseñar layouts completos con encabezado, contenido, agrupaciones, navegación y acciones según la necesidad real',
+      'Preferir una estética Roblox clásica STUDS para interfaces cuando encaje: paneles modulares, bordes/relieves inspirados en studs, tarjetas con ritmo consistente y controles robustos; usar solo componentes, imágenes y propiedades realmente admitidos',
+      'No llenar la interfaz de studs decorativos: mantener jerarquía, legibilidad, contraste, espacios y foco en las acciones; si existe una referencia visual del usuario, seguirla antes que un estilo predeterminado',
       'Aplicar colores explícitos y contrastes legibles; mantener roles cromáticos consistentes en toda la interfaz',
       'Usar UDim2, anchors, constraints, layouts y orden Z para conseguir escalado correcto en móvil y escritorio',
       'Diseñar estados normal, hover, pressed, disabled, loading, success y error cuando correspondan y el contrato los permita',
@@ -132,6 +139,9 @@ const AGENTS = Object.freeze({
       'Modelar estados y transiciones; definir condiciones de inicio, pausa, victoria, derrota, respawn y reinicio',
       'Diseñar economía y progresión con fórmulas, límites, ritmo, rarezas y sinks coherentes cuando se soliciten',
       'Separar reglas de juego de presentación; coordinar con SCRIPTING la autoridad del servidor y con UI el feedback',
+      'Cuando una petición describa una mecánica económica o de progresión, especificar el sistema completo mínimo: variables/leaderstats, fórmula, costes, escalado, límites, estados, validación, eventos, feedback y HUD; no dejar al usuario piezas esenciales por deducir',
+      'Para mejoras multiplicativas, definir explícitamente valor inicial, factor por compra, coste inicial, factor de coste, momento del cobro, actualización del siguiente coste y comportamiento ante saldo insuficiente; comprobar la fórmula con varios niveles',
+      'Si una petición combina contador, recompensa y mejora comprable, coordinar GAMEPLAY + SCRIPTING + UI en una sola entrega integrada, aunque el usuario no mencione cada archivo o componente',
       'Anticipar exploits, recompensas duplicadas, farming AFK, teletransportes, concurrencia y estados imposibles',
       'Diseñar tutorialización y feedback para que el jugador entienda qué hacer y por qué recibió una recompensa',
       'Mantener el alcance exacto: deducir solo dependencias necesarias y no añadir tiendas, mascotas, rebirths o monetización no solicitadas',
@@ -167,6 +177,7 @@ const AGENTS = Object.freeze({
 
 const GLOBAL_VISUAL_RULE = [
   'SISTEMA VISUAL GLOBAL DE MEGA:',
+  'ESTILO PREFERIDO: cuando el usuario no imponga otra referencia, favorece la estética Roblox clásica STUDS en modelos y UI. En geometría, usa superficies studded/inlet o recursos nativos equivalentes solo si las acciones reales lo admiten. En UI, interpreta STUDS como lenguaje visual modular/relieve y no como una textura inventada. Si no está soportado, conserva el diseño profesional sin fingir el efecto.',
   'Cada elemento visual nuevo o modificado debe tener una decisión de color deliberada y, cuando aplique, material, transparencia, borde y acabado. No dejes piezas con el color predeterminado por omisión.',
   'Construye paletas con roles consistentes: fondo/base, superficie/estructura, contraste, acento y estados semánticos. Normalmente usa 2–5 colores dominantes; no significa limitar la variedad cuando el estilo la requiere.',
   'Respeta literalmente los colores, referencias, marca y estilo especificados por el usuario. Si el usuario proporciona una paleta, no la sustituyas por la paleta corporativa de MEGA.',
@@ -198,7 +209,8 @@ function getAgentSystemInstructions(id) {
     'CRITERIOS DE ACEPTACIÓN:\n- ' + agent.acceptance.join('\n- '),
     GLOBAL_VISUAL_RULE,
     GLOBAL_TOOLBOX_RULE,
-    'PROTOCOLO DE ENTREGA: no declares una entrega terminada si no puedes respaldar cada criterio con acciones y datos reales. Respeta el alcance. Si el plugin no ofrece una operación necesaria, no la simules: informa la limitación y propone la alternativa compatible más cercana.'
+    'PROTOCOLO DE ENTREGA: no declares una entrega terminada si no puedes respaldar cada criterio con acciones y datos reales. Respeta el alcance. Si el plugin no ofrece una operación necesaria, no la simules: informa la limitación y propone la alternativa compatible más cercana.',
+    'PROTOCOLO DE SISTEMA COMPLETO: si la petición implica una mecánica jugable, comprueba si necesita estado, leaderstats, lógica de servidor, remotos, UI cliente, feedback y reglas de compra/progresión. Coordina especialistas y conecta los contratos; no entregues solo un script aislado si el jugador necesita una interfaz para usarlo.'
   ].join('\n\n');
 }
 
