@@ -3137,6 +3137,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       modelUsed: usedModel,
       providerUsed: usedProvider,
       agents: Array.isArray(payload?.megaResult?.agentTrace) ? payload.megaResult.agentTrace : [],
+      inference: payload?.megaResult?.inference || null,
       usage
     });
   } catch (error) {
