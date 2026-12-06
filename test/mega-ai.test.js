@@ -1058,3 +1058,160 @@ test('MEGA BUILD duplicate detection distinguishes different shapes and rotation
   }], 'Construye una torre')[0];
   assert.equal(report.duplicateParts, 0);
 });
+
+
+test('Hugging Face provider billing stays disabled unless explicitly opted in', () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_URL','MEGA_HF_ALLOW_PAID',
+    'HF_TOKEN','HUGGINGFACEHUB_API_TOKEN','MEGA_HF_MODEL','MEGA_MODEL_ID',
+    'MEGA_BASE_MODEL','MEGA_BUILD_MODEL','GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'auto';
+    process.env.HF_TOKEN = 'hf-test-token';
+    process.env.MEGA_HF_MODEL = 'Angiblox/mega-roblox-core';
+    process.env.MEGA_HF_ALLOW_PAID = 'false';
+    const blocked = mega.getMegaStatus();
+    assert.equal(blocked.ownEngineConfigured, false);
+    assert.equal(blocked.paidInferenceOptIn, false);
+    assert.equal(blocked.runtimeMode, 'unavailable');
+
+    process.env.MEGA_HF_ALLOW_PAID = 'true';
+    const enabled = mega.getMegaStatus();
+    assert.equal(enabled.ownEngineConfigured, true);
+    assert.equal(enabled.primaryProvider, 'huggingface-inference-providers');
+    assert.equal(enabled.runtimeMode, 'mega-own-inference');
+    assert.equal(enabled.baseModel, 'Angiblox/mega-roblox-core');
+  } finally {
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test('routes a specialist through the configured MEGA-owned OpenAI-compatible endpoint', async () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_URL','MEGA_INFERENCE_API_KEY',
+    'MEGA_MODEL_ID','MEGA_BUILD_MODEL','GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK',
+    'HF_TOKEN','MEGA_HF_ALLOW_PAID','MEGA_INFERENCE_JSON_MODE'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  let captured = null;
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'custom';
+    process.env.MEGA_INFERENCE_URL = 'https://mega-own-engine.example/v1/chat/completions';
+    process.env.MEGA_MODEL_ID = 'Angiblox/mega-roblox-core';
+    process.env.MEGA_INFERENCE_API_KEY = 'test-own-engine-key';
+    process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'false';
+    global.fetch = async (url, options) => {
+      captured = { url: String(url), options };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [{
+            message: {
+              content: JSON.stringify({ reply: 'Respuesta del motor propio', actions: [] })
+            }
+          }]
+        })
+      };
+    };
+
+    const result = await mega.generateMegaResponse({
+      selectedModel: 'mega-build',
+      message: 'Analiza esta construcción',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      signal: undefined
+    });
+
+    assert.equal(captured.url, 'https://mega-own-engine.example/v1/chat/completions');
+    assert.equal(captured.options.headers.Authorization, 'Bearer test-own-engine-key');
+    assert.equal(JSON.parse(captured.options.body).model, 'Angiblox/mega-roblox-core');
+    assert.equal(result.agentTrace[0].provider, 'mega-own-endpoint');
+    assert.equal(result.agentTrace[0].fallbackUsed, false);
+    assert.equal(result.inference.specialistsOnOwnEngine, 1);
+    assert.equal(result.inference.usedTemporaryGeminiFallback, false);
+  } finally {
+    global.fetch = oldFetch;
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test('uses Gemini only as a temporary fallback when the MEGA-owned endpoint is unavailable', async () => {
+  const keys = [
+    'MEGA_INFERENCE_MODE','MEGA_INFERENCE_URL','MEGA_INFERENCE_API_KEY',
+    'MEGA_MODEL_ID','MEGA_BUILD_MODEL','GEMINI_API_KEY','MEGA_ALLOW_GEMINI_FALLBACK',
+    'MEGA_BOOTSTRAP_MODEL','MEGA_BOOTSTRAP_FALLBACK_MODELS','MEGA_RETRY_BASE_MS',
+    'HF_TOKEN','MEGA_HF_ALLOW_PAID'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  const urls = [];
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'custom';
+    process.env.MEGA_INFERENCE_URL = 'https://mega-own-engine.example/v1/chat/completions';
+    process.env.MEGA_MODEL_ID = 'Angiblox/mega-roblox-core';
+    process.env.GEMINI_API_KEY = 'temporary-test-gemini-key';
+    process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'true';
+    process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-3.6-flash';
+    process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-3.6-flash';
+    process.env.MEGA_RETRY_BASE_MS = '0';
+
+    global.fetch = async url => {
+      urls.push(String(url));
+      if (String(url).includes('mega-own-engine.example')) {
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ error: { message: 'temporary unavailable' } })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{ text: JSON.stringify({ reply: 'Respaldo temporal', actions: [] }) }]
+            }
+          }]
+        })
+      };
+    };
+
+    const result = await mega.generateMegaResponse({
+      selectedModel: 'mega-build',
+      message: 'Analiza esta construcción',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      signal: undefined
+    });
+
+    assert.equal(urls.length, 2);
+    assert.equal(urls[0], 'https://mega-own-engine.example/v1/chat/completions');
+    assert.match(urls[1], /generativelanguage.googleapis.com/);
+    assert.equal(result.reply, 'Respaldo temporal');
+    assert.equal(result.agentTrace[0].fallbackUsed, true);
+    assert.equal(result.inference.usedTemporaryGeminiFallback, true);
+    assert.equal(result.agentTrace[0].provider, 'gemini-temporary-fallback');
+  } finally {
+    global.fetch = oldFetch;
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
