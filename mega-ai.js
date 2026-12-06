@@ -142,7 +142,7 @@ const MEGA_TIERS = Object.freeze({
     requiresPaidPlan: false,
     note: 'Tareas rápidas: scripts, correcciones, ajustes y construcciones concretas.',
     maxTasks: 3,
-    maxActions: 18,
+    maxActions: 36,
     directorTokens: 1900,
     specialistTokens: 4300,
     qaPasses: 0,
@@ -172,7 +172,7 @@ const MEGA_TIERS = Object.freeze({
     requiresPaidPlan: false,
     note: 'Proyectos importantes con varios especialistas y revisión técnica.',
     maxTasks: 5,
-    maxActions: 30,
+    maxActions: 40,
     directorTokens: 3200,
     specialistTokens: 7800,
     qaPasses: 1,
@@ -187,7 +187,7 @@ const MEGA_TIERS = Object.freeze({
     requiresPaidPlan: true,
     note: 'Juegos complejos: programación avanzada, VFX, interfaces y construcciones coordinadas.',
     maxTasks: 5,
-    maxActions: 30,
+    maxActions: 40,
     directorTokens: 3900,
     specialistTokens: 9000,
     qaPasses: 2,
@@ -382,7 +382,7 @@ const MEGA_PLUGIN_ACTION_GUIDE = [
   'DIAGNÓSTICO v10.4: REPORT_DUPLICATE_GEOMETRY, REPORT_UNANCHORED_PARTS and REPORT_EMPTY_FOLDERS are read-only heuristics. OPTIMIZE_SELECTION_RENDERING applies only explicitly supplied settings to current selection; inspect collision/touch behavior after use.',
   'META-ACCIONES: LIST_EXTENDED_CAPABILITIES, LIST_EXTENDED_CONTRACTS, LIST_EXTENDED_PLAYBOOKS, LIST_EXTENDED_RECIPES, REPORT_EXTENDED_CONTRACT_SUMMARY, RUN_EXTENDED_SELF_TESTS and REPORT_EXTENDED_REGRESSION_MATRIX are diagnostic actions. They do not create gameplay content.',
   'REGLA DE IMPLEMENTACIÓN: config/scaffold/marker/catalog means data or structure only. For a working feature, delegate server/client scripts, connect remotes/events, bind UI and test the real gameplay. Server owns currency, purchases, inventory, damage, checkpoints, progression and teleports. Never represent a scaffold as a complete system.',
-  'CONTINUIDAD: inspect and reuse existing objects, systems, paths and values. Prefer one focused action over rebuilding. Never delete unrelated content. Use exact action contracts and no undocumented action names. Respect maximum 30 actions per plan and per-handler caps.'
+  'CONTINUIDAD: inspect and reuse existing objects, systems, paths and values. Prefer one focused action over rebuilding. Never delete unrelated content. Use exact action contracts and no undocumented action names. Respect maximum 40 actions per plan and per-handler caps.'
 ].join('\n');
 
 const MEGA_INTENT_AND_VISUAL_RULES = [
@@ -415,7 +415,7 @@ const QA_INSTRUCTIONS = [
   'AUDITORÍA CROMÁTICA OBLIGATORIA: comprueba que cada objeto visual nuevo (modelos, piezas, UI, terreno, iluminación y VFX) tenga colores explícitos, armónicos y legibles; la paleta debe ser consistente en toda la entrega y respetar los colores pedidos. Si faltan colores o hay defaults accidentales, corrige solo las propiedades cromáticas. No recolorees objetos existentes sin autorización.',
   'Corrige acciones concretas cuando sea posible. No inventes acciones, propiedades, clases, IDs, assets ni APIs. No cambies lo correcto innecesariamente.',
   'Nunca pidas al usuario que divida el proyecto o la petición. Si el borrador excede límites o aún tiene defectos, intenta una reparación adicional y una integración interna conservando todos los requisitos explícitos.',
-  'Respeta el contrato: {"reply":"...","actions":[...]}. Máximo 30 acciones, 60 piezas por CREATE_STRUCTURE, 300 nodos por CREATE_TREE y 10000 caracteres por script.',
+  'Respeta el contrato: {"reply":"...","actions":[...]}. Máximo 40 acciones, 60 piezas por CREATE_STRUCTURE, 300 nodos por CREATE_TREE y 10000 caracteres por script.',
   'Si una parte no se puede implementar con el esquema, conserva lo compatible y dilo en reply. Nunca afirmes que ejecutaste pruebas en Roblox Studio. No declares completada la entrega si falta uno de los requisitos numerados.'
 ].join('\n');
 
