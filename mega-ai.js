@@ -1384,13 +1384,16 @@ function getConfiguredQaPasses({ fastSpecialist, newGameCreation, integratedProg
 }
 
 function analyzeActionGeometry(actions, message) {
-  if (!isComplexGeometryRequest(message)) return [];
-  if (!Array.isArray(actions) || actions.length === 0) {
+  const complexGeometryRequest = isComplexGeometryRequest(message);
+  const geometryActions = Array.isArray(actions) ? actions.filter(action =>
+    action && ['CREATE_STRUCTURE', 'CREATE_MODEL_BLUEPRINT'].includes(action.type)
+  ) : [];
+  // Every generated model receives baseline structural validation. Complex
+  // architecture/creature requests additionally receive semantic silhouette gates.
+  if (!complexGeometryRequest && geometryActions.length === 0) return [];
+  if (complexGeometryRequest && (!Array.isArray(actions) || actions.length === 0)) {
     return [{ model: 'Sin modelo 3D', partCount: 0, issues: ['La petición requiere una construcción 3D reconocible, pero MEGA no generó ninguna acción de construcción.'] }];
   }
-  const geometryActions = actions.filter(action =>
-    action && ['CREATE_STRUCTURE', 'CREATE_MODEL_BLUEPRINT'].includes(action.type)
-  );
   const reports = geometryActions.map(action => {
     const parts = Array.isArray(action.parts) ? action.parts :
       Array.isArray(action.objects) ? action.objects : [];
@@ -1483,11 +1486,11 @@ function analyzeActionGeometry(actions, message) {
       foundation: roleCount(/foundation|cimiento|base|z[oó]calo/),
       porch: roleCount(/porch|porche|column|columna|step|escal[oó]n/)
     } : null;
-    if (parts.length < (houseIntent ? 45 : 8)) issues.push(houseIntent ? 'La casa tiene menos de 45 piezas arquitectónicas; falta desarrollo real.' : 'Muy pocas piezas para la complejidad solicitada.');
-    if (points.length < Math.min(parts.length, houseIntent ? 14 : 8)) issues.push('Muchas piezas no tienen coordenadas XYZ válidas.');
-    if (!animalIntent && (metrics.distinctX < 3 || metrics.extentSpanX < 6)) issues.push('La composición casi no ocupa el eje X.');
-    if (!animalIntent && (metrics.distinctZ < 3 || metrics.extentSpanZ < 6)) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
-    if (houseIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 5)) issues.push('La vivienda no muestra suficientes niveles de altura para suelo, paredes y techo.');
+    if (complexGeometryRequest && parts.length < (houseIntent ? 45 : 8)) issues.push(houseIntent ? 'La casa tiene menos de 45 piezas arquitectónicas; falta desarrollo real.' : 'Muy pocas piezas para la complejidad solicitada.');
+    if (complexGeometryRequest && points.length < Math.min(parts.length, houseIntent ? 14 : 8)) issues.push('Muchas piezas no tienen coordenadas XYZ válidas.');
+    if (complexGeometryRequest && !animalIntent && (metrics.distinctX < 3 || metrics.extentSpanX < 6)) issues.push('La composición casi no ocupa el eje X.');
+    if (complexGeometryRequest && !animalIntent && (metrics.distinctZ < 3 || metrics.extentSpanZ < 6)) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
+    if (complexGeometryRequest && houseIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 5)) issues.push('La vivienda no muestra suficientes niveles de altura para suelo, paredes y techo.');
     if (houseIntent && metrics.distinctColors < 3) issues.push('La vivienda no tiene una paleta arquitectónica de al menos tres colores.');
     if (houseIntent && metrics.distinctMaterials < 3) issues.push('La vivienda no diferencia materiales arquitectónicos.');
     if (houseIntent && houseRoles.walls < 4) issues.push('Faltan segmentos de pared identificados por función.');
@@ -1504,15 +1507,15 @@ function analyzeActionGeometry(actions, message) {
       ears: roleCount(/ear|oreja/),
       tail: roleCount(/tail|cola/)
     } : null;
-    if (animalIntent && parts.length < 14) issues.push('El animal tiene menos de 14 piezas; falta volumen y definición de silueta.');
-    if (animalIntent && (metrics.distinctX < 3 || metrics.extentSpanX < 3)) issues.push('El animal no tiene anchura suficiente para una silueta tridimensional.');
-    if (animalIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 2)) issues.push('El animal no tiene niveles suficientes para separar patas, cuerpo y cabeza.');
-    if (animalIntent && (metrics.distinctZ < 2 || metrics.extentSpanZ < 2)) issues.push('El animal carece de profundidad tridimensional.');
-    if (animalIntent && metrics.distinctShapes < 2) issues.push('El animal necesita variedad de formas geométricas para evitar el aspecto de bloques apilados.');
-    if (animalIntent && metrics.distinctColors < 2) issues.push('El animal necesita colores diferenciados para cuerpo, hocico/patas y rasgos.');
-    if (animalIntent && animalRoles.head < 1) issues.push('Falta una cabeza identificable en el ensamblaje del animal.');
-    if (animalIntent && animalRoles.body < 1) issues.push('Falta un volumen principal de cuerpo identificable.');
-    if (animalIntent && animalRoles.limbs < 2) issues.push('Faltan patas o extremidades nombradas por función.');
+    if (complexGeometryRequest && animalIntent && parts.length < 14) issues.push('El animal tiene menos de 14 piezas; falta volumen y definición de silueta.');
+    if (complexGeometryRequest && animalIntent && (metrics.distinctX < 3 || metrics.extentSpanX < 3)) issues.push('El animal no tiene anchura suficiente para una silueta tridimensional.');
+    if (complexGeometryRequest && animalIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 2)) issues.push('El animal no tiene niveles suficientes para separar patas, cuerpo y cabeza.');
+    if (complexGeometryRequest && animalIntent && (metrics.distinctZ < 2 || metrics.extentSpanZ < 2)) issues.push('El animal carece de profundidad tridimensional.');
+    if (complexGeometryRequest && animalIntent && metrics.distinctShapes < 2) issues.push('El animal necesita variedad de formas geométricas para evitar el aspecto de bloques apilados.');
+    if (complexGeometryRequest && animalIntent && metrics.distinctColors < 2) issues.push('El animal necesita colores diferenciados para cuerpo, hocico/patas y rasgos.');
+    if (complexGeometryRequest && animalIntent && animalRoles.head < 1) issues.push('Falta una cabeza identificable en el ensamblaje del animal.');
+    if (complexGeometryRequest && animalIntent && animalRoles.body < 1) issues.push('Falta un volumen principal de cuerpo identificable.');
+    if (complexGeometryRequest && animalIntent && animalRoles.limbs < 2) issues.push('Faltan patas o extremidades nombradas por función.');
     if (duplicates > Math.max(1, Math.floor(parts.length * 0.15))) issues.push('Hay demasiadas piezas duplicadas en la misma posición y tamaño.');
     return { ...metrics, houseRoles, animalRoles, issues };
   });
