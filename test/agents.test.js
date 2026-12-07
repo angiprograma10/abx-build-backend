@@ -46,6 +46,15 @@ test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention',
   assert.match(prompt, /sistema completo mínimo/i);
 });
 
+test('MEGA SCRIPTING handles jump rewards without inventing physical gameplay objects', () => {
+  const prompt = getAgentSystemInstructions('mega-scripting');
+  assert.match(prompt, /RECOMPENSA POR SALTO/i);
+  assert.match(prompt, /HumanoidStateType\\.Jumping/i);
+  assert.match(prompt, /exactamente una recompensa por salto/i);
+  assert.match(prompt, /no crees objetos físicos como trampolines/i);
+  assert.match(prompt, /no agregues monedas, UI o mecánicas extra/i);
+});
+
 test('MEGA UI contract covers responsive layouts, visual states and real interactions', () => {
   const prompt = getAgentSystemInstructions('mega-ui');
   assert.match(prompt, /sistema visual coherente/i);
