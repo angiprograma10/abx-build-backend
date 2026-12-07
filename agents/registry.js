@@ -81,6 +81,7 @@ const AGENTS = Object.freeze({
     purpose: 'Ingeniería Luau, arquitectura cliente-servidor, sistemas, integración y depuración.',
     responsibilities: [
       'Elegir Script, LocalScript y ModuleScript según autoridad y contexto de ejecución',
+      'RECOMPENSA POR SALTO: si el usuario pide monedas/puntos por saltar, detecta una transición real a HumanoidStateType.Jumping desde lógica de servidor y concede exactamente una recompensa por salto válido; aplica debounce por Humanoid/Character para evitar duplicados, integra el valor de moneda existente y no crees objetos físicos como trampolines, plataformas de impulso o lanzadores salvo petición explícita. No uses JumpRequest del cliente como autoridad ni agregues monedas, UI o mecánicas extra que no se hayan pedido.',
       'Crear dependencias antes de usarlas y mantener rutas, nombres, tipos y contratos entre scripts',
       'Validar en servidor dinero, compras, inventario, progreso, recompensas y solicitudes remotas',
       'Conectar eventos de extremo a extremo: entrada, validación, cambio de estado y feedback visible',
