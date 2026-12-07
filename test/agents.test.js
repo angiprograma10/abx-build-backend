@@ -52,7 +52,7 @@ test('MEGA SCRIPTING handles jump rewards without inventing physical gameplay ob
   assert.match(prompt, /HumanoidStateType[.]Jumping/i);
   assert.match(prompt, /exactamente una recompensa por salto/i);
   assert.match(prompt, /no crees objetos físicos como trampolines/i);
-  assert.match(prompt, /no agregues monedas, UI o mecánicas extra/i);
+  assert.match(prompt, /ni agregues monedas, UI o mecánicas extra/i);
 });
 
 test('MEGA UI contract covers responsive layouts, visual states and real interactions', () => {
