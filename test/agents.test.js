@@ -49,7 +49,7 @@ test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention',
 test('MEGA SCRIPTING handles jump rewards without inventing physical gameplay objects', () => {
   const prompt = getAgentSystemInstructions('mega-scripting');
   assert.match(prompt, /RECOMPENSA POR SALTO/i);
-  assert.match(prompt, /HumanoidStateType\.Jumping/i);
+  assert.match(prompt, /HumanoidStateType[.]Jumping/i);
   assert.match(prompt, /exactamente una recompensa por salto/i);
   assert.match(prompt, /no crees objetos físicos como trampolines/i);
   assert.match(prompt, /no agregues monedas, UI o mecánicas extra/i);
