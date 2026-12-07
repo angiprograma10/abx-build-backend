@@ -125,3 +125,33 @@ test('multi-specialist and full-game plans retain configured QA passes', () => {
     isDirector: true, actionCount: 2
   }), 2);
 });
+
+
+test('ordinary model blueprints receive baseline geometry validation without complex-object thresholds', () => {
+  const actions = [{
+    type: 'CREATE_MODEL_BLUEPRINT',
+    name: 'Platform',
+    parent: 'Workspace',
+    objects: [
+      {name:'Platform_Main',shape:'Block',size:[20,1,20],position:[0,0,0],rotation:[0,0,0],color:'Bright blue',material:'SmoothPlastic'}
+    ]
+  }];
+  const report = analyzeActionGeometry(actions, 'Crea una plataforma cuadrada de 20x1x20 studs, azul.');
+  assert.equal(report.length, 1);
+  assert.deepEqual(report[0].issues, []);
+  assert.equal(isComplexGeometryRequest('Crea una plataforma cuadrada de 20x1x20 studs, azul.'), false);
+});
+
+test('ordinary model blueprints reject malformed dimensions and missing visual decisions', () => {
+  const actions = [{
+    type: 'CREATE_MODEL_BLUEPRINT',
+    name: 'Platform',
+    parent: 'Workspace',
+    objects: [
+      {name:'Platform_Main',shape:'Block',size:[20,0,20],position:[0,0,0],rotation:[0,0,0],material:'SmoothPlastic'}
+    ]
+  }];
+  const report = analyzeActionGeometry(actions, 'Crea una plataforma cuadrada.');
+  assert.ok(report[0].issues.some(issue => issue.includes('tamaños XYZ')));
+  assert.ok(report[0].issues.some(issue => issue.includes('no tienen color explícito')));
+});
