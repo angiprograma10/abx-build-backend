@@ -1491,14 +1491,14 @@ function analyzeActionGeometry(actions, message) {
     if (complexGeometryRequest && !animalIntent && (metrics.distinctX < 3 || metrics.extentSpanX < 6)) issues.push('La composición casi no ocupa el eje X.');
     if (complexGeometryRequest && !animalIntent && (metrics.distinctZ < 3 || metrics.extentSpanZ < 6)) issues.push('La composición casi no ocupa el eje Z; puede ser una fila o fachada plana.');
     if (complexGeometryRequest && houseIntent && (metrics.distinctY < 3 || metrics.extentSpanY < 5)) issues.push('La vivienda no muestra suficientes niveles de altura para suelo, paredes y techo.');
-    if (houseIntent && metrics.distinctColors < 3) issues.push('La vivienda no tiene una paleta arquitectónica de al menos tres colores.');
-    if (houseIntent && metrics.distinctMaterials < 3) issues.push('La vivienda no diferencia materiales arquitectónicos.');
-    if (houseIntent && houseRoles.walls < 4) issues.push('Faltan segmentos de pared identificados por función.');
-    if (houseIntent && houseRoles.roof < 2) issues.push('Falta un tejado compuesto por varios faldones o piezas.');
-    if (houseIntent && (houseRoles.windowGroups ? houseRoles.windowGroups < 4 : houseRoles.windows < 4)) issues.push('Faltan cuatro ventanas independientes con nombres de grupo Window_01 a Window_04.');
-    if (houseIntent && houseRoles.doors < 1) issues.push('Falta una puerta principal identificable.');
-    if (houseIntent && houseRoles.foundation < 1) issues.push('Falta una cimentación o base identificable.');
-    if (houseIntent && houseRoles.porch < 2) issues.push('Faltan elementos de porche, columnas o escalones.');
+    if (complexGeometryRequest && houseIntent && metrics.distinctColors < 3) issues.push('La vivienda no tiene una paleta arquitectónica de al menos tres colores.');
+    if (complexGeometryRequest && houseIntent && metrics.distinctMaterials < 3) issues.push('La vivienda no diferencia materiales arquitectónicos.');
+    if (complexGeometryRequest && houseIntent && houseRoles.walls < 4) issues.push('Faltan segmentos de pared identificados por función.');
+    if (complexGeometryRequest && houseIntent && houseRoles.roof < 2) issues.push('Falta un tejado compuesto por varios faldones o piezas.');
+    if (complexGeometryRequest && houseIntent && (houseRoles.windowGroups ? houseRoles.windowGroups < 4 : houseRoles.windows < 4)) issues.push('Faltan cuatro ventanas independientes con nombres de grupo Window_01 a Window_04.');
+    if (complexGeometryRequest && houseIntent && houseRoles.doors < 1) issues.push('Falta una puerta principal identificable.');
+    if (complexGeometryRequest && houseIntent && houseRoles.foundation < 1) issues.push('Falta una cimentación o base identificable.');
+    if (complexGeometryRequest && houseIntent && houseRoles.porch < 2) issues.push('Faltan elementos de porche, columnas o escalones.');
     const animalNames = namedParts.join(' ');
     const animalRoles = animalIntent ? {
       head: roleCount(/head|cabeza|muzzle|hocico/),
