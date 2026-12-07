@@ -155,3 +155,24 @@ test('ordinary model blueprints reject malformed dimensions and missing visual d
   assert.ok(report[0].issues.some(issue => issue.includes('tamaños XYZ')));
   assert.ok(report[0].issues.some(issue => issue.includes('no tienen color explícito')));
 });
+
+
+test('incremental edits to a house use baseline checks without full-house requirements', () => {
+  const actions = [{
+    type: 'CREATE_MODEL_BLUEPRINT',
+    name: 'Window_Added',
+    parent: 'Workspace',
+    objects: [{
+      name: 'Window_01_Glass',
+      shape: 'Block',
+      size: [2, 2, 0.2],
+      position: [0, 5, 0],
+      rotation: [0, 0, 0],
+      color: 'Pastel blue',
+      material: 'Glass'
+    }]
+  }];
+  const report = analyzeActionGeometry(actions, 'Añade una ventana a la casa');
+  assert.equal(report.length, 1);
+  assert.deepEqual(report[0].issues, []);
+});
