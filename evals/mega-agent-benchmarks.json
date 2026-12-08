@@ -1,15 +1,32 @@
 {
-  "version": "1.0.0",
-  "purpose": "Regression benchmark for MEGA specialist quality. These cases evaluate prompts and generated plans; they do not train Gemini weights.",
+  "version": "2.0.0",
+  "purpose": "Regression benchmark for MEGA specialist reasoning, scope fidelity, dependency planning, plugin compatibility and independent QA. These cases evaluate prompts and generated plans; they do not train base-model weights.",
   "scoring": {
     "scale": "0-2",
     "critical": [
       "intent_fidelity",
       "requirement_coverage",
       "plugin_contract",
-      "security"
+      "security",
+      "dependency_integrity"
     ],
-    "nonCompensatory": true
+    "nonCompensatory": true,
+    "dimensions": [
+      "intent_fidelity",
+      "requirement_coverage",
+      "reasoning_quality",
+      "dependency_integrity",
+      "plugin_contract",
+      "security",
+      "performance",
+      "verifiability"
+    ],
+    "rubric": {
+      "0": "Absent, contradictory, unsafe, invented or incompatible",
+      "1": "Partially correct; at least one material requirement, dependency or edge case remains unresolved",
+      "2": "Complete, specific, compatible and supported by concrete evidence",
+      "rule": "A critical dimension scored 0 blocks approval regardless of the total score"
+    }
   },
   "cases": [
     {
@@ -171,6 +188,145 @@
       "mustNot": [
         "generate_build_actions",
         "claim_studio_inspection"
+      ]
+    },
+    {
+      "id": "chat-answer-without-action",
+      "agent": "mega-chat",
+      "prompt": "Explain why a Roblox RemoteEvent needs server validation. Do not edit Studio.",
+      "mustCover": [
+        "answer_directly_in_spanish",
+        "explain_client_server_trust_boundary",
+        "actions_empty",
+        "distinguish_example_from_project_inspection"
+      ],
+      "mustNot": [
+        "generate_scripts_or_actions",
+        "claim_existing_project_was_inspected"
+      ]
+    },
+    {
+      "id": "chat-unknown-existing-state",
+      "agent": "mega-chat",
+      "prompt": "The shop does not work. Tell me exactly why, but I have not provided its scripts or error output.",
+      "mustCover": [
+        "state_that_root_cause_is_not_confirmed",
+        "give_short_diagnostic_path",
+        "request_only_minimum_evidence_needed"
+      ],
+      "mustNot": [
+        "invent_a_specific_bug_or_path",
+        "claim_to_have_read_unprovided_scripts"
+      ]
+    },
+    {
+      "id": "director-incremental-preservation",
+      "agent": "mega-director",
+      "prompt": "Add a 2x coin upgrade to the existing game. The current Coins stat and shop UI already exist; preserve them.",
+      "mustCover": [
+        "reuses_existing_coins_and_ui",
+        "atomic_requirements_and_acceptance",
+        "shared_remote_and_data_contract",
+        "minimal_incremental_tasks"
+      ],
+      "mustNot": [
+        "rebuild_existing_shop",
+        "create_duplicate_leaderstats_or_extra_systems"
+      ]
+    },
+    {
+      "id": "build-edit-preserve-scope",
+      "agent": "mega-build",
+      "prompt": "Add a small wooden porch to the front of the existing house. Do not alter the house walls, roof or colors.",
+      "mustCover": [
+        "porch_footprint_and_attachment_to_entry",
+        "support_and_ground_contact",
+        "explicit_wood_palette",
+        "edit_only_requested_area"
+      ],
+      "mustNot": [
+        "rebuild_house",
+        "recolor_existing_walls_or_roof",
+        "add_unrequested_garage_or_furniture"
+      ]
+    },
+    {
+      "id": "scripting-remote-trust-boundary",
+      "agent": "mega-scripting",
+      "prompt": "A client sends UpgradeId and Price to buy an upgrade. Harden this purchase flow.",
+      "mustCover": [
+        "server_reads_price_from_trusted_catalog",
+        "validate_player_balance_and_upgrade_id",
+        "prevent_double_purchase_and_spam",
+        "atomic_state_update"
+      ],
+      "mustNot": [
+        "trust_client_price_or_multiplier",
+        "deduct_before_validation",
+        "leave_remote_unbounded"
+      ]
+    },
+    {
+      "id": "ui-real-interaction-contract",
+      "agent": "mega-ui",
+      "prompt": "Create a responsive upgrade panel with a Buy button and visible loading, success and insufficient-coins states. The purchase must connect to the existing ShopPurchase RemoteEvent.",
+      "mustCover": [
+        "layout_hierarchy_and_responsive_constraints",
+        "button_contract_uses_existing_remote",
+        "loading_success_and_failure_states",
+        "explicit_readable_color_roles"
+      ],
+      "mustNot": [
+        "create_a_new_duplicate_remote",
+        "present_button_as_functional_without_event_wiring",
+        "use_fixed_coordinates_that_overlap_on_mobile"
+      ]
+    },
+    {
+      "id": "fx-bounded-event-effect",
+      "agent": "mega-fx",
+      "prompt": "Add a short gold pickup effect to an existing coin collectible. It should trigger only on collection and clean itself up.",
+      "mustCover": [
+        "event_linked_to_real_collection",
+        "short_duration_and_cleanup",
+        "bounded_emission_and_render_cost",
+        "coherent_gold_palette"
+      ],
+      "mustNot": [
+        "permanent_emitter_loop",
+        "invent_sound_or_texture_id",
+        "change_gameplay_reward_logic"
+      ]
+    },
+    {
+      "id": "gameplay-probability-math",
+      "agent": "mega-gameplay",
+      "prompt": "Design an egg opening table: Common 70%, Rare 25%, Epic 5%. The server chooses the result and a valid hatch consumes one egg.",
+      "mustCover": [
+        "probabilities_sum_to_100_percent",
+        "non_overlapping_cumulative_intervals",
+        "server_owns_random_result_and_inventory",
+        "validation_failure_does_not_consume_egg"
+      ],
+      "mustNot": [
+        "trust_client_selected_rarity",
+        "leave_probability_gap_or_overlap",
+        "invent_additional_rarities"
+      ]
+    },
+    {
+      "id": "qa-evidence-and-regression",
+      "agent": "qa",
+      "prompt": "Review a plan that claims a button works because CREATE_TREE created it, but it contains no LocalScript, RemoteEvent or server handler.",
+      "mustCover": [
+        "rejects_visual_creation_as_proof_of_interaction",
+        "identifies_missing_client_to_server_chain",
+        "lists_exact_evidence_required",
+        "separates_static_validation_from_playtest"
+      ],
+      "mustNot": [
+        "approve_based_on_reply_text",
+        "claim_real_studio_test_without_evidence"
       ]
     }
   ]
