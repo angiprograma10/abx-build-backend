@@ -31,6 +31,7 @@ class Example:
     source: str = ""
     license: str = "original"
     split: str = ""
+    verified: bool = False
 
 
 def fail(message: str) -> None:
@@ -83,6 +84,7 @@ def load_jsonl(path: Path) -> list[Example]:
             source=str(item.get("source", "")),
             license=str(item.get("license", "unknown")),
             split=str(item.get("split", "")),
+            verified=item.get("verified") is True,
         ))
     if not rows:
         fail("El dataset está vacío")
@@ -106,6 +108,12 @@ def split_by_project(rows: list[Example], seed: int, validation_ratio: float):
     if not train or not validation:
         fail("La división produjo un conjunto vacío")
     return train, validation
+
+
+def select_verified_rows(rows: list[Example]) -> tuple[list[Example], int]:
+    """Return only human-approved rows and the number safely excluded."""
+    approved = [row for row in rows if row.verified is True]
+    return approved, len(rows) - len(approved)
 
 
 def validate_licenses(rows: list[Example]) -> None:
@@ -155,9 +163,11 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    rows = [row for row in load_jsonl(args.dataset) if row.specialist == args.specialist]
+    loaded_rows = [row for row in load_jsonl(args.dataset) if row.specialist == args.specialist]
+    rows, excluded_unverified = select_verified_rows(loaded_rows)
+    print(f"Ejemplos excluidos por no estar verificados: {excluded_unverified}")
     if len(rows) < 20:
-        fail(f"{args.specialist} solo tiene {len(rows)} ejemplos; piloto mínimo recomendado: 20 revisados")
+        fail(f"{args.specialist} tiene {len(rows)} ejemplos verificados; se requieren al menos 20 revisados. Los no verificados nunca se entrenan.")
     validate_licenses(rows)
     train_rows, validation_rows = split_by_project(rows, args.seed, args.validation_ratio)
     print(f"Especialista: {args.specialist}")
