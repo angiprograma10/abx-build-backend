@@ -11,6 +11,7 @@ from train_specialist import load_jsonl, select_verified_rows
 
 class VerifiedTrainingGateTests(unittest.TestCase):
     def test_only_human_verified_rows_are_selected(self):
+        answer = json.dumps({"reply": "Created.", "actions": []})
         rows = [
             {
                 "specialist": "mega-build",
@@ -21,7 +22,7 @@ class VerifiedTrainingGateTests(unittest.TestCase):
                 "messages": [
                     {"role": "system", "content": "You are MEGA BUILD."},
                     {"role": "user", "content": "Create one block."},
-                    {"role": "assistant", "content": "{\\"reply\\":\\"Created.\\",\\"actions\\":[]}"},
+                    {"role": "assistant", "content": answer},
                 ],
             },
             {
@@ -33,13 +34,13 @@ class VerifiedTrainingGateTests(unittest.TestCase):
                 "messages": [
                     {"role": "system", "content": "You are MEGA BUILD."},
                     {"role": "user", "content": "Create a sphere."},
-                    {"role": "assistant", "content": "{\\"reply\\":\\"Created.\\",\\"actions\\":[]}"},
+                    {"role": "assistant", "content": answer},
                 ],
             },
         ]
         with tempfile.TemporaryDirectory() as directory:
             dataset = Path(directory) / "examples.jsonl"
-            dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+            dataset.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
             loaded = load_jsonl(dataset)
 
         selected, excluded = select_verified_rows(loaded)
