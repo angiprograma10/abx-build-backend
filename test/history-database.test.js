@@ -32,8 +32,8 @@ test('MEGA history enforces bounded message count and content size', () => {
     content: 'x'.repeat(9000) + index
   })));
   assert.equal(rows.length, 50);
-  assert.equal(rows[0].content.length, 8000);
-  assert.equal(rows[79].content.length, 8000);
+  assert.equal(rows[0].content.length, 4000);
+  assert.equal(rows[49].content.length, 4000);
 });
 
 test('history database configuration is explicit', () => {
