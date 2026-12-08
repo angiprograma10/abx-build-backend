@@ -90,7 +90,7 @@ function spendDailyToken(clientId, amount = 1) {
 }
 
 const FREE_GEMINI_MODELS = new Set(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
-const FREE_GEMINI_FALLBACKS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const FREE_GEMINI_FALLBACKS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];
 const ALLOWED_MODELS = new Set([
   'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
@@ -1622,6 +1622,23 @@ app.get('/', (_req, res) => {
       'mega-director-orchestration', 'gemini-only-inference',
       'daily-token-quota', 'robust-json-extraction'
     ]
+  });
+});
+
+app.get('/inference/status', rateLimit(60), (_req, res) => {
+  const status = getMegaStatus();
+  return res.json({
+    ok: true,
+    configured: status.configured,
+    runtimeMode: status.runtimeMode,
+    primaryProvider: status.primaryProvider,
+    ownEngineConfigured: status.ownEngineConfigured,
+    fallbackEnabled: status.fallbackEnabled,
+    modelConfigured: status.modelConfigured,
+    baseModel: status.baseModel,
+    models: status.models.map(({ id, name, available, plan, priceLabel }) => ({
+      id, name, available, plan, priceLabel
+    }))
   });
 });
 
