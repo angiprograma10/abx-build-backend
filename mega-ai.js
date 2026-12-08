@@ -1581,28 +1581,28 @@ function fallbackSpecialists(message) {
 
 
 function isVisualDesignRequest(message) {
-  return /\\b(crea|crear|construye|construir|diseña|diseñar|modela|modelar|arma|monta|mapa|casa|edificio|torre|estadio|castillo|escenario|interfaz|hud|men[uú]|tienda visual|decoraci[oó]n|fachada)\\b/i.test(String(message || ''));
+  return /\b(crea|crear|construye|construir|diseña|diseñar|modela|modelar|arma|monta|mapa|casa|edificio|torre|estadio|castillo|escenario|interfaz|hud|men[uú]|tienda visual|decoraci[oó]n|fachada)\b/i.test(String(message || ''));
 }
 
 async function generateMegaDesignOptions({ selectedModel, message, history = [], signal }) {
   const tier = getMegaTier(selectedModel);
-  const roleId = /\\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\\b/i.test(message)
+  const roleId = /\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\b/i.test(message)
     ? 'mega-ui'
     : 'mega-build';
   const tierInstruction = tier
-    ? '\\n\\nPERFIL ' + tier.name.toUpperCase() + ':\\n' + tier.instruction
+    ? '\n\nPERFIL ' + tier.name.toUpperCase() + ':\n' + tier.instruction
     : '';
   const messages = [
     {
       role: 'system',
-      content: roleSystemPrompt(roleId, SYSTEM_INSTRUCTION + '\\n\\n' + UNIVERSAL_EXECUTION_STANDARD + tierInstruction +
-        '\\n\\nMODO PROPUESTAS: todavía NO construyas ni generes acciones. Diseña tres direcciones visuales distintas y viables para Roblox Studio. No reveles deliberación privada; entrega solo decisiones resumidas.')
+      content: roleSystemPrompt(roleId, SYSTEM_INSTRUCTION + '\n\n' + UNIVERSAL_EXECUTION_STANDARD + tierInstruction +
+        '\n\nMODO PROPUESTAS: todavía NO construyas ni generes acciones. Diseña tres direcciones visuales distintas y viables para Roblox Studio. No reveles deliberación privada; entrega solo decisiones resumidas.')
     },
     ...normalizeHistory(history),
     {
       role: 'user',
-      content: 'PETICIÓN ORIGINAL:\\n' + String(message || '').slice(0, 4000) +
-        '\\n\\nDevuelve SOLO JSON válido con {"reply":"elige una de estas tres direcciones","actions":[],"designOptions":[{"id":"option-1","title":"...","style":"...","description":"...","palette":["#123456","#123456","#123456"],"preview":"structure|environment|ui|organic"}]}. ' +
+      content: 'PETICIÓN ORIGINAL:\n' + String(message || '').slice(0, 4000) +
+        '\n\nDevuelve SOLO JSON válido con {"reply":"elige una de estas tres direcciones","actions":[],"designOptions":[{"id":"option-1","title":"...","style":"...","description":"...","palette":["#123456","#123456","#123456"],"preview":"structure|environment|ui|organic"}]}. ' +
         'Genera exactamente tres opciones claramente diferentes entre sí. Cada opción debe describir composición, materiales, proporciones y jerarquía visual adecuados al alcance original. Conserva todas las restricciones del usuario; no inventes mecánicas ni extras. Palette debe contener exactamente tres colores HEX. Preview indica el tipo de miniatura vectorial que se puede dibujar en la web.'
     }
   ];
