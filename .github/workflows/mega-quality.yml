@@ -49,3 +49,9 @@ jobs:
 
       - name: Validate original MEGA examples
         run: python training/validate_dataset.py training/mega-build-pilot.jsonl
+
+      - name: Validate every professional specialist seed dataset
+        run: |
+          for dataset in training/mega-*-professional-v1.jsonl; do
+            python training/validate_dataset.py "$dataset"
+          done
