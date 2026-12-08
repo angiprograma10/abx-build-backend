@@ -771,8 +771,8 @@ function specialistMessages(roleId, sharedSystemInstruction, message, context, h
 
 const preferredBootstrapModels = new Map();
 const FREE_BOOTSTRAP_MODELS = Object.freeze([
-  'gemini-3.6-flash',
   'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
   'gemini-3.1-flash-lite'
 ]);
 const FREE_BOOTSTRAP_MODEL_SET = new Set(FREE_BOOTSTRAP_MODELS);
@@ -787,7 +787,7 @@ function getBootstrapModelCandidates(tierId, roleModel = '') {
     },
     'mega-lite-2': {
       env: 'MEGA_LITE_2_MODEL',
-      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
     },
     'mega-lite-3-5': {
       env: 'MEGA_LITE_3_5_MODEL',
@@ -820,7 +820,13 @@ function getBootstrapModelCandidates(tierId, roleModel = '') {
     .split(/[;,]/)
     .map(value => value.trim())
     .filter(isFreeBootstrapModel);
-  const fallbacks = configuredFallbacks.length ? configuredFallbacks : profile.models;
+  // Render overrides may add a preferred fallback, but must never remove the
+  // built-in recovery pool. A stale one-model env var used to disable failover.
+  const fallbacks = [...new Set([
+    ...configuredFallbacks,
+    ...profile.models,
+    ...FREE_BOOTSTRAP_MODELS
+  ])];
   const cacheKey = (tierId || 'default') + '|' + primary;
   const preferredEntry = preferredBootstrapModels.get(cacheKey);
   const preferred = preferredEntry && preferredEntry.expiresAt > Date.now()
