@@ -1967,6 +1967,10 @@ app.get('/capture/latest/:code', rateLimit(90), (req, res) => {
     if (code) liveCaptures.delete(code);
     return res.json({ ok: true, capture: null });
   }
+  const since = Number(req.query?.since || 0);
+  if (Number.isFinite(since) && since > 0 && capture.capturedAt <= since) {
+    return res.json({ ok: true, capture: null });
+  }
   return res.json({
     ok: true,
     capture: {
