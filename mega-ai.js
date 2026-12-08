@@ -148,7 +148,7 @@ const MEGA_TIERS = Object.freeze({
     specialistTokens: 7800,
     qaPasses: 1,
     qaTokens: 5600,
-    instruction: 'PERFIL LITE — CALIDAD EQUIVALENTE AL ANTIGUO LITE 3.5. Cada solicitud debe resolverse con precisión y acabado profesional. Interpreta todos los requisitos explícitos, conserva el proyecto existente, usa especialistas pertinentes, define nombres/rutas/contratos compartidos, calcula geometría 3D deliberada, entrega Luau completo y seguro, UI ordenada con paleta intencional y conexiones funcionales. Ejecuta una revisión final de fidelidad, dependencias, geometría, scripts y UI. No añadas extras ajenos.'
+    instruction: 'PERFIL LITE — RAZONAMIENTO PRECISO Y EFICIENTE. Conserva la calidad profesional sin inflar tareas simples. Primero clasifica la intención y extrae los requisitos/no-requisitos; después elige la implementación mínima completa y fija sus dependencias. Conserva el proyecto existente, respeta los contratos del plugin y usa el especialista correcto. Antes de entregar, ejecuta una auditoría crítica de fidelidad, referencias, geometría/código/UI según corresponda. Prioriza corregir un defecto real sobre añadir más contenido. No inventes extras ni reduzcas cobertura para ahorrar tokens.'
   }),
   'mega-lite-2': Object.freeze({
     id: 'mega-lite-2',
@@ -163,7 +163,7 @@ const MEGA_TIERS = Object.freeze({
     specialistTokens: 9500,
     qaPasses: 2,
     qaTokens: 6800,
-    instruction: 'PERFIL LITE 2.0 — SUPERIOR A LITE. Actúa como desarrollador senior. Convierte la petición en requisitos verificables R1..Rn, identifica dependencias y contratos de datos antes de delegar, coordina hasta cuatro especialistas y diseña una implementación mantenible. Revisa seguridad cliente/servidor, ciclo de vida, rendimiento, accesibilidad y adaptabilidad UI, proporciones/colisiones/ensambles 3D y consistencia visual. Realiza dos auditorías diferenciadas: primero corrección técnica y después fidelidad/experiencia. Corrige defectos concretos sin reconstruir lo que no se pidió.'
+    instruction: 'PERFIL LITE 2.0 — RAZONAMIENTO DE INGENIERÍA. Crea un registro R1..Rn con criterios de aceptación y una lista explícita de cosas que no deben cambiar. Define contratos de datos/rutas antes de delegar y compara alternativas cuando haya una decisión técnica relevante; elige la más simple que satisfaga seguridad, rendimiento y mantenimiento. Coordina hasta cuatro especialistas según dependencias reales. Ejecuta dos revisiones independientes: (1) corrección técnica, seguridad, ciclo de vida, referencias y límites; (2) fidelidad, experiencia, adaptación UI y coherencia visual. Corrige solo defectos demostrables y conserva intacto lo que no pertenece al alcance.'
   }),
   'mega-lite-3-5': Object.freeze({
     id: 'mega-lite-3-5',
@@ -178,7 +178,7 @@ const MEGA_TIERS = Object.freeze({
     specialistTokens: 11000,
     qaPasses: 2,
     qaTokens: 7600,
-    instruction: 'PERFIL LITE 3.5 — HEREDA EL ESTÁNDAR ANTERIOR DE MEGA GO. Trabaja como un equipo avanzado de desarrollo Roblox. Descompón proyectos grandes, coordina todas las disciplinas necesarias, establece contratos compartidos, integra construcción, sistemas, Luau, UI, VFX y gameplay. Evalúa arquitectura, seguridad, mantenibilidad, rendimiento, referencias cruzadas, experiencia de usuario y fidelidad a cada requisito. Realiza dos pasadas de auditoría: integración técnica y revisión de producto. No inventes APIs, assets, capacidades ni pruebas.'
+    instruction: 'PERFIL LITE 3.5 — RAZONAMIENTO DE ARQUITECTO Y EQUIPO. Mantén el estándar avanzado anterior, ahora con trazabilidad estricta. Construye el mapa de requisitos, contratos compartidos, grafo de dependencias, riesgos y criterios de aceptación antes de implementar. Coordina todas las disciplinas realmente necesarias; paraleliza solo cuando los contratos estén fijados. Evalúa arquitectura, seguridad, rendimiento, mantenibilidad, geometría, experiencia y consistencia de extremo a extremo. Las dos auditorías deben ser distintas: primero integración técnica/adversarial; después fidelidad al usuario y calidad de producto. Corrige con cambios mínimos, vuelve a validar y no inventes capacidades ni pruebas.'
   }),
   'mega-go': Object.freeze({
     id: 'mega-go',
@@ -1833,7 +1833,7 @@ async function generateMegaResponse({
     const currentGeometryReport = analyzeActionGeometry(finalParsed.actions, message);
     const currentGeometryDefects = currentGeometryReport.some(report => report.issues && report.issues.length);
     if (geometryDefects && pass > 0 && !currentGeometryDefects) break;
-    const passPrompt = 'AUDITORÍA FINAL INTEGRAL: comprueba dependencias, rutas, nombres, compatibilidad, fidelidad exacta a la petición, colores visuales y funcionalidad. Corrige solo defectos concretos. Elimina extras no solicitados. Devuelve las acciones completas, no una explicación.' +
+    const passPrompt = 'AUDITORÍA ADVERSARIAL INDEPENDIENTE: no aceptes la entrega porque el especialista la describa como completa. Reconstruye R1..Rn desde la petición original y enlaza cada requisito con una acción/ruta/propiedad/código concreto. Busca omisiones, extras, incompatibilidad de esquema, productores sin consumidores, rutas supuestas, entradas inseguras, estados sin manejar, duplicados y regresiones. Revisa también dependencias, nombres, paleta, geometría y experiencia según aplique. Corrige únicamente defectos demostrables, conserva intacto lo correcto y vuelve a comprobar que la reparación no rompa otros requisitos. Si no hay defecto, no cambies la solución. Devuelve las acciones completas, no una explicación.' +
       (currentGeometryDefects
         ? '\n\nDIAGNÓSTICO GEOMÉTRICO MEDIDO: ' + JSON.stringify(currentGeometryReport) +
           '\nREPARACIÓN OBLIGATORIA: rediseña las acciones 3D desde cero y corrige cada métrica reportada. No conserves filas, cuadrículas planas, pedestales ni bloques repetidos. Para una casa aplica arquitectura completa: perímetro, interior, puerta en hueco real, ventanas con marcos y cristales, techo inclinado, cimentación y entrada. Para un animal construye una silueta reconocible en 3D con cuerpo, cabeza, hocico, cuatro patas, orejas y cola cuando correspondan; usa piezas de tamaños y formas variadas, coloca volúmenes en X/Y/Z y nombra cada pieza por función. No simules rasgos solo con texto o nombres. Usa CREATE_MODEL_BLUEPRINT con objetos XYZ completos y paleta/materiales deliberados.'
