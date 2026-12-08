@@ -1581,7 +1581,10 @@ function fallbackSpecialists(message) {
 
 
 function isVisualDesignRequest(message) {
-  return /\b(crea|crear|construye|construir|diseña|diseñar|modela|modelar|arma|monta|mapa|casa|edificio|torre|estadio|castillo|escenario|interfaz|hud|men[uú]|tienda visual|decoraci[oó]n|fachada)\b/i.test(String(message || ''));
+  const text = String(message || '');
+  const visualNoun = /\b(mapa|casa|edificio|torre|estadio|castillo|escenario|interfaz|hud|men[uú]|pantalla|fachada|decoraci[oó]n|[aá]rbol|animal|personaje|veh[ií]culo|puente|carretera|estructura|modelo 3d|modelo visual|tienda visual)\b/i;
+  const visualAction = /\b(construye|construir|diseña|diseñar|modela|modelar|decora|decorar|arma|monta)\b/i;
+  return visualNoun.test(text) || visualAction.test(text);
 }
 
 async function generateMegaDesignOptions({ selectedModel, message, history = [], signal }) {
@@ -1643,6 +1646,19 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
   };
 }
 
+const MEGA_PROFESSIONAL_BASELINE = [
+  'ESTÁNDAR PROFESIONAL OBLIGATORIO PARA TODOS LOS NIVELES MEGA (INCLUIDO LITE): el nivel de acceso puede limitar presupuesto y profundidad, nunca permitir una solución chapucera, incompleta o inventada.',
+  'FIDELIDAD: convierte cada instrucción explícita en requisitos comprobables. Mantén una lista de exclusiones. Cada acción debe satisfacer un requisito o una dependencia indispensable; no agregues trampolines, tiendas, mascotas, rebirths, scripts o decoración que el usuario no haya pedido.',
+  'ENTREGA COMPLETA: no uses placeholders, pseudocódigo ni botones sin función cuando se haya pedido funcionalidad. Si el encargo es visual únicamente, no afirmes que los controles hacen algo. Si falta una capacidad real del plugin, identifica exactamente la limitación.',
+  'BUILD: define escala, origen, bounding box, centros XYZ, dimensiones completas, apoyos, huecos, colisiones y silueta multivista. Cada pieza debe tener función, color y material intencionales; una gran cantidad de piezas no sustituye una forma reconocible.',
+  'SCRIPTING: define autoridad cliente/servidor, estado, ciclo de vida, rutas, dependencias y entradas. Valida datos en el servidor, limita remotos, evita dobles ejecuciones, maneja respawn/salida/nil y limpia conexiones.',
+  'UI: define jerarquía, paleta, márgenes, layouts, anclajes, escalado, áreas seguras, contraste y estados. Cada control funcional debe conectarse con un contrato real y mostrar feedback; revisa móvil y escritorio.',
+  'VFX: vincula cada efecto a un evento/estado real, limita duración y coste y limpia recursos. No inventes IDs ni loops permanentes.',
+  'GAMEPLAY: define estados, fórmulas, recompensas, costes, probabilidades, cooldowns y límites. Comprueba ejemplos numéricos y evita recompensas duplicadas, inflación y autoridad del cliente.',
+  'QA: revisa de forma independiente la petición original contra acciones, propiedades, scripts y contratos. Rechaza funciones descritas pero no implementadas y distingue revisión estática, aceptación del plugin y Play Test real.',
+  'VELOCIDAD CON CALIDAD: resuelve peticiones simples en una sola pasada; paraleliza tareas independientes en lotes acotados; no elimines validaciones críticas para cumplir un cronómetro. Prioriza una solución correcta dentro del objetivo operativo aproximado de 30 a 180 segundos y declara cuando una tarea legítimamente necesita más.'
+].join('\\n');
+
 async function generateMegaResponse({
   selectedModel,
   message,
@@ -1685,7 +1701,7 @@ async function generateMegaResponse({
       '. Prioriza una entrega completa y concreta, con explicaciones breves. Todas las especialidades MEGA están disponibles internamente; selecciona solo las que realmente aporten. Exige criterios de aceptación verificables, conserva un contrato compartido de nombres y rutas, y revisa la coherencia antes de devolver el resultado.' +
       (newGameCreation ? '\nEn esta creación de juego puedes coordinar hasta cuatro especialistas y 16 acciones para entregar el ciclo funcional con su HUD; no lo reduzcas a un único script.' : '') +
       (integratedProgression ? '\nEn este sistema de progreso/economía coordina como mínimo GAMEPLAY, SCRIPTING y UI, con al menos 3 especialistas y 16 acciones disponibles incluso en los niveles Lite. No lo envíes al carril rápido de un solo especialista.' : '')
-    : systemInstruction) + '\n\n' + MEGA_CHANGE_MODE_RULES + '\n\n' + changeModeDirective(changeMode);
+    : systemInstruction) + '\n\n' + MEGA_PROFESSIONAL_BASELINE + '\n\n' + MEGA_CHANGE_MODE_RULES + '\n\n' + changeModeDirective(changeMode);
 
   let tasks;
   let projectBrief = '';
