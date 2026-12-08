@@ -4,7 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
 const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, closeDatabase } = require('./database');
-const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, isComplexGeometryRequest } = require('./mega-ai');
+const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext } = require('./agents/plugin-context');
 
@@ -1511,7 +1511,8 @@ function makeSession() {
     pendingPlan: null,
     projectMemory: [],
     lastPollAt: 0,
-    chatBusy: false
+    chatBusy: false,
+    chatProgress: null
   };
 }
 
@@ -2613,6 +2614,18 @@ function parseModelJson(output) {
   return null;
 }
 
+app.get('/chat/progress/:code', rateLimit(120), (req, res) => {
+  const code = validCode(req.params.code);
+  const session = code ? getSession(code) : null;
+  if (!session) return res.status(404).json({ ok: false, error: 'Sesión no encontrada.' });
+  const requestId = cleanText(req.query?.requestId, 100);
+  const progress = session.chatProgress;
+  if (!progress || (requestId && progress.requestId !== requestId)) {
+    return res.json({ ok: true, progress: null });
+  }
+  return res.json({ ok: true, progress });
+});
+
 app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) => {
   const code = validCode(req.body?.code);
   const session = code ? getSession(code) : null;
@@ -2713,6 +2726,20 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
   let effectiveMessage = buildMode === 'full-game'
     ? message + `\n\n[MEGA — MODO JUEGO COMPLETO]\nInterpreta esta solicitud como un proyecto de juego Roblox jugable de alcance pequeño pero coherente, creado desde un solo prompt. Devuelve un plan ordenado en actions con hasta ${CONFIG.maxPlanActions} acciones válidas del esquema. Incluye, según corresponda: (1) escenario y spawn seguros; (2) ciclo principal realmente jugable; (3) UI real con jerarquía CREATE_TREE; (4) scripts separados entre servidor y cliente; (5) remotos/carpetas/valores necesarios antes de scripts dependientes; (6) recompensas, progreso y condiciones de reinicio; (7) iluminación/ambiente cuando sea útil. Usa CREATE_STRUCTURE para geometría compacta y CREATE_TREE para jerarquías. Mantén cada script por debajo de ${CONFIG.maxScriptLength} caracteres. Ordena acciones para que sus dependencias existan antes de usarlas. Evita acciones cosméticas que no ayuden al juego. Si no cabe un juego completo dentro de los límites del esquema, prioriza un MVP coherente y jugable, y di exactamente qué queda pendiente. No prometas pruebas que no se hayan ejecutado. La salida debe conservar el JSON de contrato con reply y actions; no inventes tipos de acción.`
     : message;
+  const selectedDesignInput = isObject(req.body?.selectedDesign) ? req.body.selectedDesign : null;
+  if (selectedDesignInput) {
+    const selectedTitle = cleanText(selectedDesignInput.title, 80);
+    const selectedStyle = cleanText(selectedDesignInput.style, 80);
+    const selectedDescription = cleanText(selectedDesignInput.description, 420);
+    const palette = Array.isArray(selectedDesignInput.palette)
+      ? selectedDesignInput.palette.slice(0, 3).filter(color => typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color))
+      : [];
+    effectiveMessage += '\n\n[DIRECCIÓN VISUAL SELECCIONADA POR EL USUARIO]\n' +
+      'Título: ' + selectedTitle + '\nEstilo: ' + selectedStyle +
+      '\nDescripción: ' + selectedDescription +
+      (palette.length ? '\nPaleta: ' + palette.join(', ') : '') +
+      '\nImplementa esta dirección visual respetando la petición original. No añadas sistemas ajenos al alcance.';
+  }
 
   const controller = new AbortController();
   const megaTimeouts = {
@@ -2726,8 +2753,22 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     ? Math.max(megaTimeouts[model] || CONFIG.geminiTimeoutMs, isComplexGeometryRequest(message) ? 120 * 1000 : 0)
     : CONFIG.geminiTimeoutMs;
   const timeout = setTimeout(() => controller.abort(), requestTimeout);
+  const requestedRequestId = cleanText(req.body?.requestId, 100);
+  const requestId = /^[a-zA-Z0-9_-]{8,100}$/.test(requestedRequestId) ? requestedRequestId : crypto.randomUUID();
+  const updateChatProgress = update => {
+    const current = session.chatProgress && session.chatProgress.requestId === requestId
+      ? session.chatProgress
+      : { requestId, startedAt: new Date().toISOString(), agents: [] };
+    session.chatProgress = {
+      ...current,
+      ...update,
+      requestId,
+      updatedAt: new Date().toISOString()
+    };
+  };
 
   session.chatBusy = true;
+  updateChatProgress({ stage: 'starting', message: 'MEGA está preparando la solicitud.', agents: [] });
   // Prevent a previous unconfirmed plan from being applied by a later prompt.
   session.pendingPlan = null;
 
@@ -2739,6 +2780,29 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     /\b(juego|game|mapa|map|obby|casa|edificio|estadio|castillo|tienda|sistema|inventario|monedas|checkpoints|interfaz|dashboard|menú|menu|construcción|construccion|detallad[oa]|completo|profesional|varios|múltiples|multiples|scripts|mecánica|mecanica)\b/i.test(message)
   );
   try {
+    if (selectedProvider === 'mega' && req.body?.designOnly === true) {
+      updateChatProgress({ stage: 'design-options', message: 'MEGA está preparando tres propuestas visuales.', agents: [
+        { specialist: /\\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\\b/i.test(message) ? 'mega-ui' : 'mega-build', status: 'working', actionCount: 0 }
+      ] });
+      const proposalResult = await generateMegaDesignOptions({
+        selectedModel: model,
+        message,
+        history,
+        signal: controller.signal
+      });
+      updateChatProgress({ stage: 'design-options-ready', message: 'Las tres propuestas visuales están listas. Elige una para continuar.', agents: [
+        { specialist: /\\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\\b/i.test(message) ? 'mega-ui' : 'mega-build', status: 'completed', actionCount: 0 }
+      ] });
+      return res.json({
+        ok: true,
+        requestId,
+        needsDesignChoice: true,
+        reply: proposalResult.reply,
+        designOptions: proposalResult.designOptions,
+        modelUsed: model,
+        proposalProvider: proposalResult.provider
+      });
+    }
     if (requiresBlueprint) {
       let blueprint = null;
       try {
@@ -2788,7 +2852,8 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         buildMode,
         systemInstruction: effectiveSystemInstruction + '\n\n' + JSON_CONTRACT_INSTRUCTION,
         signal: controller.signal,
-        maxActions: CONFIG.maxPlanActions
+        maxActions: CONFIG.maxPlanActions,
+        onProgress: updateChatProgress
       };
       let megaResult = await generateMegaResponse({
         ...megaRequest,
@@ -3180,8 +3245,10 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       });
     }
 
+    updateChatProgress({ stage: 'completed', message: 'MEGA terminó la revisión y preparó el plan para Roblox Studio.', agents: Array.isArray(payload?.megaResult?.agentTrace) ? payload.megaResult.agentTrace.map(agent => ({ specialist: agent.specialist, status: 'completed', actionCount: agent.actionCount })) : (session.chatProgress?.agents || []) });
     return res.json({
       ok: true,
+      requestId,
       reply: responseReply,
       action,
       planCount: actions.length,
@@ -3192,6 +3259,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       usage
     });
   } catch (error) {
+    updateChatProgress({ stage: 'failed', message: 'MEGA no pudo completar esta fase. Revisa el mensaje de error.', errorCode: cleanText(error?.code || error?.name, 80) });
     if (error && typeof error.code === 'string' && error.code.startsWith('MEGA_')) {
       if (selectedProvider === 'mega') {
         const offline = makeOfflineFallback(message, clientId);
