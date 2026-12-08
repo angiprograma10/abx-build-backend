@@ -43,7 +43,7 @@ Cada línea JSONL usa el esquema de `training/dataset.schema.json`:
 
 ## Corpus profesional inicial v1
 
-Se añadieron ocho archivos independientes, uno por especialista, con 16 ejemplos originales sintéticos:
+Se añadieron ocho archivos independientes, uno por especialista, con 32 ejemplos originales sintéticos:
 
 - `training/mega-mega-chat-professional-v1.jsonl`
 - `training/mega-mega-director-professional-v1.jsonl`
@@ -64,7 +64,7 @@ CI comprueba JSONL, metadatos, estructura de respuesta y compatibilidad de cada 
 
 1. Crear ejemplos originales para cada especialista.
 2. Validar JSON, estructura, contrato de acciones y procedencia.
-3. Revisar manualmente y marcar `verified: true`.
+3. Revisar manualmente y marcar `verified: true`. El script `train_specialist.py` aplica también este filtro y excluye cualquier fila no verificada; el umbral mínimo de piloto es de 20 ejemplos revisados por especialista.
 4. Convertir únicamente los ejemplos verificados al formato SFT de `training/prepare_sft.py`.
 5. Publicar el JSONL crudo y el SFT versionado en el dataset privado de Hugging Face.
 6. Separar train/validation/test por proyecto o familia de tareas para evitar fugas entre conjuntos.
@@ -104,7 +104,7 @@ Instalar las dependencias de entrenamiento en un entorno con GPU compatible:
 python -m pip install -r training/training-requirements.txt
 ```
 
-Entrenar el adaptador:
+Entrenar el adaptador (solo con un conjunto SFT verificado y tras comprobar que hay al menos 20 ejemplos revisados del especialista):
 
 ```bash
 python training/train_lora.py --dataset training/sft/mega-roblox-sft.jsonl --output-dir ./mega-roblox-lora
