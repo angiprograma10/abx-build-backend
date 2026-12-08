@@ -1607,6 +1607,7 @@ app.get('/', (_req, res) => {
     providers: {
       gemini: Boolean(GEMINI_API_KEY)
     },
+    historyDatabaseConfigured: historyDbConfigured(),
     features: [
       'session-queue', 'action-validation',
       'roblox-create-edit-inspect', 'mega-specialist-models',
