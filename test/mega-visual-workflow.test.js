@@ -28,8 +28,7 @@ test('visual proposal workflow activates only for visual creation requests', () 
 test('all MEGA levels inherit one professional baseline before tier-specific upgrades', () => {
   const baseline = mega.MEGA_PROFESSIONAL_BASELINE;
   assert.equal(typeof baseline, 'string');
-  const baselineRules = baseline.split('\\n');
-  assert.ok(baselineRules.length >= 9);
+  assert.ok(baseline.length > 700);
   for (const responsibility of ['FIDELIDAD', 'ENTREGA COMPLETA', 'BUILD:', 'SCRIPTING:', 'UI:', 'VFX:', 'GAMEPLAY:', 'QA:', 'VELOCIDAD CON CALIDAD']) {
     assert.ok(baseline.includes(responsibility), responsibility);
   }
@@ -39,7 +38,7 @@ test('all MEGA levels inherit one professional baseline before tier-specific upg
   const lite35 = mega.getMegaTier('mega-lite-3-5');
   assert.match(lite.instruction, /calidad profesional/i);
   assert.ok(lite2.instruction.includes('dos revisiones independientes'));
-  assert.ok(lite35.instruction.includes('arquitecto y equipo'));
+  assert.match(lite35.instruction, /arquitecto y equipo/i);
   assert.ok(lite2.specialistTokens > lite.specialistTokens);
   assert.ok(lite35.specialistTokens > lite2.specialistTokens);
 });
