@@ -973,17 +973,31 @@ async function callGradioSpace({ endpoint, headers, workingMessages, temperature
     throw error;
   }
 
-  const resultResponse = await fetch(
-    baseUrl + '/gradio_api/call/generate_chat/' + encodeURIComponent(submission.event_id),
-    { method: 'GET', signal, headers }
-  );
-  const stream = await resultResponse.text();
+  let resultResponse;
+  let stream;
+  try {
+    resultResponse = await fetch(
+      baseUrl + '/gradio_api/call/generate_chat/' + encodeURIComponent(submission.event_id),
+      { method: 'GET', signal, headers }
+    );
+    // Reading the streamed response can also fail after fetch resolves.
+    stream = await resultResponse.text();
+  } catch (cause) {
+    if (cause && cause.name === 'AbortError') throw cause;
+    const error = new Error('No se pudo recuperar la respuesta final del Space de inferencia de MEGA.');
+    error.code = 'MEGA_CONNECTION_FAILED';
+    error.httpStatus = 503;
+    error.phase = 'gradio-result';
+    error.cause = cause;
+    throw error;
+  }
   if (!resultResponse.ok) {
     const error = new Error('El Space de MEGA falló al completar la inferencia.');
     error.code = resultResponse.status === 401 || resultResponse.status === 403
       ? 'MEGA_INFERENCE_CONFIGURATION'
       : 'MEGA_INFERENCE_HTTP_ERROR';
     error.httpStatus = resultResponse.status;
+    error.phase = 'gradio-result';
     throw error;
   }
   return parseGradioCompletionEvent(stream);
@@ -1229,15 +1243,26 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
       code: error.code || 'UNKNOWN',
       status: error.httpStatus || 0
     });
-    const fallback = await callMegaModel({
-      roleId,
-      messages,
-      signal,
-      maxTokens,
-      temperature,
-      tierId,
-      forceProvider: 'gemini'
-    });
+    let fallback;
+    try {
+      fallback = await callMegaModel({
+        roleId,
+        messages,
+        signal,
+        maxTokens,
+        temperature,
+        tierId,
+        forceProvider: 'gemini'
+      });
+    } catch (fallbackError) {
+      fallbackError.primaryEngineFailure = {
+        code: error.code || 'UNKNOWN',
+        phase: error.phase || null,
+        httpStatus: Number(error.httpStatus) || null,
+        causeCode: error.cause && error.cause.code ? String(error.cause.code).slice(0, 80) : null
+      };
+      throw fallbackError;
+    }
     return {
       ...fallback,
       fallbackUsed: true,
