@@ -42,5 +42,5 @@ test('professional MEGA JSONL examples follow the schema and supported plugin ac
       }
     }
   }
-  assert.equal(total, 16);
+  assert.equal(total, 32);
 });
