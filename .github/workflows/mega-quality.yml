@@ -58,3 +58,5 @@ jobs:
           for dataset in training/mega-*-professional-v1.jsonl; do
             python training/validate_dataset.py "$dataset"
           done
+      - name: Validate reasoning v2 seed pack
+        run: python training/validate_dataset.py training/mega-reasoning-seeds-v2.jsonl
