@@ -77,14 +77,24 @@ def load_jsonl(path: Path) -> list[Example]:
             fail(f"{path}:{line_number}: el último mensaje debe ser assistant")
         if not any(m["role"] == "user" for m in normalized):
             fail(f"{path}:{line_number}: falta un mensaje user")
+        verified = item.get("verified") is True
+        project_id = str(item.get("project_id", "")).strip()
+        source = str(item.get("source_id", item.get("source", ""))).strip()
+        license_name = str(item.get("license", "unknown")).strip()
+        if verified and not project_id:
+            fail(f"{path}:{line_number}: los ejemplos verificados requieren project_id para evitar fugas entre train y validation")
+        if verified and not source:
+            fail(f"{path}:{line_number}: los ejemplos verificados requieren source_id/procedencia")
+        if verified and (not license_name or license_name.lower() == "unknown"):
+            fail(f"{path}:{line_number}: los ejemplos verificados requieren licencia/procedencia explícita")
         rows.append(Example(
             specialist=specialist,
             messages=normalized,
-            project_id=str(item.get("project_id", "")),
-            source=str(item.get("source", "")),
-            license=str(item.get("license", "unknown")),
+            project_id=project_id,
+            source=source,
+            license=license_name,
             split=str(item.get("split", "")),
-            verified=item.get("verified") is True,
+            verified=verified,
         ))
     if not rows:
         fail("El dataset está vacío")
@@ -94,14 +104,16 @@ def load_jsonl(path: Path) -> list[Example]:
 def split_by_project(rows: list[Example], seed: int, validation_ratio: float):
     """Separa por proyecto para evitar que variantes casi iguales filtren al test."""
     groups: dict[str, list[Example]] = {}
-    for index, row in enumerate(rows):
-        key = row.project_id or f"unassigned-{index}"
-        groups.setdefault(key, []).append(row)
+    for row in rows:
+        if not row.project_id:
+            fail("Cada ejemplo verificado debe tener project_id; no se permite dividir por filas porque provoca fuga de datos.")
+        groups.setdefault(row.project_id, []).append(row)
     keys = list(groups)
+    if len(keys) < 5:
+        fail("Se requieren al menos 5 project_id distintos para una separación train/validation razonable.")
     random.Random(seed).shuffle(keys)
-    if len(keys) < 2:
-        fail("Se necesitan al menos dos project_id distintos para separar train/validation")
     validation_count = max(1, round(len(keys) * validation_ratio))
+    validation_count = min(validation_count, len(keys) - 1)
     validation_keys = set(keys[:validation_count])
     train = [row for key, group in groups.items() if key not in validation_keys for row in group]
     validation = [row for key, group in groups.items() if key in validation_keys for row in group]
@@ -148,7 +160,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Entrena un adaptador LoRA de MEGA")
     parser.add_argument("--dataset", required=True, type=Path)
     parser.add_argument("--specialist", required=True, choices=sorted(SPECIALISTS))
-    parser.add_argument("--base-model", default=os.getenv("MEGA_BASE_MODEL", "openai/gpt-oss-20b"))
+    parser.add_argument("--base-model", default=os.getenv("MEGA_BASE_MODEL", "Qwen/Qwen2.5-Coder-1.5B-Instruct"))
     parser.add_argument("--output", type=Path, default=Path("models"))
     parser.add_argument("--epochs", type=float, default=2.0)
     parser.add_argument("--learning-rate", type=float, default=2e-4)
@@ -158,11 +170,17 @@ def main() -> None:
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--alpha", type=int, default=32)
     parser.add_argument("--dropout", type=float, default=0.05)
-    parser.add_argument("--validation-ratio", type=float, default=0.1)
+    parser.add_argument("--validation-ratio", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
+    if not 0.05 <= args.validation_ratio <= 0.4:
+        fail("--validation-ratio debe estar entre 0.05 y 0.4")
+    if args.max_length < 256 or args.rank < 1 or args.alpha < 1:
+        fail("--max-length debe ser >=256 y rank/alpha deben ser positivos")
+    if args.epochs <= 0 or args.learning_rate <= 0 or args.batch_size < 1 or args.grad_accumulation < 1:
+        fail("epochs, learning-rate, batch-size y grad-accumulation deben ser positivos")
     loaded_rows = [row for row in load_jsonl(args.dataset) if row.specialist == args.specialist]
     rows, excluded_unverified = select_verified_rows(loaded_rows)
     print(f"Ejemplos excluidos por no estar verificados: {excluded_unverified}")
@@ -173,6 +191,7 @@ def main() -> None:
     print(f"Especialista: {args.specialist}")
     print(f"Base: {args.base_model}")
     print(f"Dataset SHA256: {sha256_file(args.dataset)}")
+    print(f"Proyectos independientes: train={len({row.project_id for row in train_rows})} validation={len({row.project_id for row in validation_rows})}")
     print(f"Ejemplos: train={len(train_rows)} validation={len(validation_rows)}")
     if args.dry_run:
         print("Dry run correcto. No se descargó ni entrenó ningún modelo.")
