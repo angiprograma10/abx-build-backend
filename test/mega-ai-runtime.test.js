@@ -106,7 +106,7 @@ test('classifies a failed Gradio Space result connection instead of leaking an u
       error => {
         assert.equal(error.code, 'MEGA_CONNECTION_FAILED');
         assert.equal(error.phase, 'gradio-result');
-        assert.equal(error.cause?.code, 'ECONNRESET');
+        assert.equal(error.causeCode, 'ECONNRESET');
         return true;
       }
     );
