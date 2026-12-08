@@ -133,3 +133,27 @@ El entrenamiento requiere una GPU CUDA con memoria suficiente. No se ejecuta aut
 El workflow **Publish MEGA dataset to Hugging Face** puede seguir publicando el conjunto. El token debe estar guardado como secreto `HF_TOKEN`; no debe copiarse al código, al sitio web ni al plugin.
 
 Repositorio histórico predeterminado: `Angiblox/mega-gemini-data`. Se conserva por compatibilidad; puede seguir almacenando los datasets MEGA aunque su nombre antiguo mencione Gemini.
+
+
+## Endurecimiento del entrenamiento por especialista
+
+El script `training/train_specialist.py` crea un adaptador LoRA separado por agente. Su base predeterminada es `Qwen/Qwen2.5-Coder-1.5B-Instruct`, una escala más realista para el primer piloto que un modelo de 20B; sigue siendo necesario comprobar memoria GPU y licencia/model card antes de entrenar.
+
+Reglas nuevas de integridad:
+- Solo entran filas con `verified: true`; las semillas actuales permanecen excluidas.
+- Cada fila verificada debe incluir `project_id`, `source_id` y licencia/procedencia explícita.
+- Train/validation se separa por `project_id`, nunca por filas individuales, para evitar que variantes de un mismo proyecto aparezcan en ambos lados.
+- Se requieren al menos 5 proyectos independientes y 20 ejemplos verificados del especialista antes del piloto.
+- La validación predeterminada es 20%; se registra cuántos proyectos y ejemplos quedaron en cada lado.
+- Los parámetros críticos se validan antes de descargar el modelo o reservar GPU.
+
+Comando de simulación (solo cuando existan suficientes ejemplos verificados y con metadatos completos):
+
+```bash
+python training/train_specialist.py \\
+  --dataset training/curated/mega-verified.jsonl \\
+  --specialist mega-scripting \\
+  --dry-run
+```
+
+Un `dry-run` solo valida la preparación y la separación; no descarga pesos ni entrena. La finalización de CI tampoco significa que se haya entrenado un modelo. El primer checkpoint solo se considerará candidato tras superar benchmark reservado y revisión humana en Roblox Studio.
