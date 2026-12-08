@@ -781,6 +781,9 @@ const FREE_BOOTSTRAP_MODELS = Object.freeze([
 const FREE_BOOTSTRAP_MODEL_SET = new Set(FREE_BOOTSTRAP_MODELS);
 const PREFERRED_BOOTSTRAP_MODEL_TTL_MS = 5 * 60 * 1000;
 const BOOTSTRAP_OVERLOAD_COOLDOWN_MS = 30 * 1000;
+function bootstrapCooldownEnabled() {
+  return process.env.RENDER === 'true' || process.env.MEGA_ENABLE_MODEL_COOLDOWNS === 'true';
+}
 const isFreeBootstrapModel = value => FREE_BOOTSTRAP_MODEL_SET.has(String(value || '').trim());
 
 function getBootstrapModelCandidates(tierId, roleModel = '') {
@@ -1090,7 +1093,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
           : models;
 
         for (const candidateModel of orderedModels) {
-          const cooldown = bootstrapModelCooldowns.get(candidateModel);
+          const cooldown = bootstrapCooldownEnabled() ? bootstrapModelCooldowns.get(candidateModel) : null;
           if (cooldown && cooldown.until > Date.now()) {
             failures.push({
               model: candidateModel,
@@ -1137,7 +1140,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
               if (cause && cause.name === 'AbortError') throw cause;
               lastFailure = { status: 503, dailyQuota: false, network: true };
               failures.push({ model: candidateModel, status: 503, network: true });
-              if (retry >= sameModelRetries) {
+              if (retry >= sameModelRetries && bootstrapCooldownEnabled()) {
                 bootstrapModelCooldowns.set(candidateModel, {
                   until: Date.now() + BOOTSTRAP_OVERLOAD_COOLDOWN_MS,
                   status: 503,
@@ -1168,27 +1171,29 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
 
             // Avoid hammering models that exhausted their daily quota or are
             // temporarily overloaded; their quotas/capacity are model-specific.
-            if (failure.dailyQuota) {
-              bootstrapModelCooldowns.set(candidateModel, {
-                until: nextPacificMidnightMs(),
-                status: response.status,
-                dailyQuota: true,
-                network: false
-              });
-            } else if (response.status === 503) {
-              bootstrapModelCooldowns.set(candidateModel, {
-                until: Date.now() + BOOTSTRAP_OVERLOAD_COOLDOWN_MS,
-                status: response.status,
-                dailyQuota: false,
-                network: false
-              });
-            } else if (failure.rateLimited) {
-              bootstrapModelCooldowns.set(candidateModel, {
-                until: Date.now() + 10 * 1000,
-                status: response.status,
-                dailyQuota: false,
-                network: false
-              });
+            if (bootstrapCooldownEnabled()) {
+              if (failure.dailyQuota) {
+                bootstrapModelCooldowns.set(candidateModel, {
+                  until: nextPacificMidnightMs(),
+                  status: response.status,
+                  dailyQuota: true,
+                  network: false
+                });
+              } else if (response.status === 503) {
+                bootstrapModelCooldowns.set(candidateModel, {
+                  until: Date.now() + BOOTSTRAP_OVERLOAD_COOLDOWN_MS,
+                  status: response.status,
+                  dailyQuota: false,
+                  network: false
+                });
+              } else if (failure.rateLimited) {
+                bootstrapModelCooldowns.set(candidateModel, {
+                  until: Date.now() + 10 * 1000,
+                  status: response.status,
+                  dailyQuota: false,
+                  network: false
+                });
+              }
             }
 
             // Do not retry a hard daily quota/billing exhaustion; a different model
