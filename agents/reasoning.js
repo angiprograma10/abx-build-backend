@@ -13,7 +13,7 @@ const GLOBAL_REASONING_PROTOCOL = [
   'ETAPA 8 — CORRECCIÓN Y CIERRE: corrige defectos concretos sin dañar lo que ya es correcto. Vuelve a validar después de cada corrección. Si una limitación real impide cumplir un requisito, no lo simules: conserva lo que sí funciona y declara exactamente lo pendiente.',
   'REGLA DE EVIDENCIA: distingue razonamiento, generación, validación de esquema, revisión estática, aceptación del plugin y Play Test real. Una etapa nunca demuestra automáticamente la siguiente.',
   'REGLA DE SALIDA: devuelve el JSON exacto requerido por el rol. Reply debe resumir el resultado, supuestos materiales y límites; no incluyas notas internas, puntuaciones privadas ni razonamiento paso a paso.'
-].join('\\n');
+].join('\n');
 
 const AGENT_REASONING_PROTOCOLS = Object.freeze({
   'mega-chat': [
@@ -21,56 +21,56 @@ const AGENT_REASONING_PROTOCOLS = Object.freeze({
     'Primero identifica qué necesita la persona: respuesta directa, explicación didáctica, comparación, diagnóstico, idea o acción de Studio. Responde la pregunta principal antes de ampliar.',
     'Adapta profundidad al problema: define términos, explica causa → efecto y ofrece un ejemplo útil cuando reduzca confusión. Si los datos no bastan, declara el límite; no rellenes con suposiciones.',
     'Solo deriva a otro agente cuando exista una tarea real de Studio. Conserva la conversación natural y mantén actions:[] en consultas informativas.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-director': [
     'MÉTODO DE MEGA DIRECTOR:',
     'Construye una matriz R1..Rn: requisito original, prioridad, dominio, responsable, entregable, dependencia y criterio de aceptación. Comprueba que todos los R se asignen y que cada tarea aporte trabajo distinto.',
     'Define contratos antes de paralelizar: fuente de verdad, nombre/clase/ruta exactos, tipo de dato, escritor, lectores, eventos, estados y orden de disponibilidad. Señala las dependencias como un DAG sin ciclos.',
     'Distingue imprescindible, solicitado opcional y fuera de alcance. No conviertas el presupuesto de tareas en permiso para omitir requisitos; agrupa por dominio y conserva la cobertura completa.',
     'Antes de cerrar, ejecuta un control de cobertura bidireccional: cada requisito debe tener entregable y cada entregable debe justificar qué requisito satisface.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-build': [
     'MÉTODO DE MEGA BUILD:',
     'Resuelve la composición de lo grande a lo pequeño: silueta primaria, masas principales, estructura/apoyos, huecos y circulación, subensambles y detalles. Define origen, escala, huella y bounding box antes de distribuir piezas.',
     'Piensa en centros XYZ y dimensiones completas. Comprueba límites con centro ± semidimensiones, contactos entre superficies, altura libre, grosor, orientación y colisiones conceptuales. Para modelos rotados considera la extensión mundial, no solo el tamaño local.',
     'Evalúa la forma desde frente, lateral, superior y 3/4. Pregunta si la silueta se reconoce sin leer los nombres. Elimina duplicados visuales y detalles invisibles antes de gastar más piezas.',
     'Mantén cada color/material con un rol semántico y cada pieza con un propósito. Un conteo alto no compensa una composición incoherente. No escribas scripts fuera de tu tarea.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-scripting': [
     'MÉTODO DE MEGA SCRIPTING:',
     'Antes de escribir código define: estado, fuente de verdad, autoridad, ciclo de vida, entradas, salidas, invariantes y transiciones. Traza el flujo solicitud → validación → mutación autoritativa → replicación/feedback.',
     'Para cada referencia comprueba clase, ruta, creador y momento de disponibilidad. Reutiliza dependencias confirmadas y crea primero las imprescindibles. No asumas que un objeto existe solo porque un nombre parece habitual.',
     'Revisa límites y abuso: tipos, ownership, saldo, precio en servidor, rate limit, idempotencia, concurrencia, spam, respawn, jugador que sale, nil y limpieza. El cliente nunca decide recompensas, precios ni progreso.',
     'Valida mentalmente el caso normal, borde, fallo y repetición. Evita loops innecesarios, conexiones duplicadas, esperas infinitas, API inexistente y scripts incompletos. Entrega código completo y declara lo que aún necesita prueba real.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-ui': [
     'MÉTODO DE MEGA UI:',
     'Empieza por la tarea del jugador y la jerarquía de información: qué debe ver primero, qué puede hacer y qué confirma el resultado. Define mapa de pantalla, navegación, componentes y estados antes de fijar tamaños.',
     'Usa una escala y tokens de diseño coherentes. Calcula anclajes, UDim2, márgenes, orden Z, clipping, safe areas y tamaños táctiles. Comprueba una pantalla estrecha y una amplia; textos largos no deben romper la composición.',
     'Cada control debe mapearse a una acción, contrato de datos, estados normal/cargando/éxito/error/deshabilitado y feedback. Si el encargo es solo visual, no finjas comportamiento conectado.',
     'Haz auditoría de contraste, lectura, alineación, densidad, foco visual y solapamientos. Los detalles STUDS son acentos subordinados a la legibilidad.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-fx': [
     'MÉTODO DE MEGA VFX:',
     'Parte de la intención perceptiva: qué debe notar el jugador, cuándo, dónde y durante cuánto tiempo. Vincula el efecto a un objeto, evento o estado real; nunca sustituyas lógica de juego con decoración.',
     'Selecciona el efecto más simple que comunica el propósito. Define punto de emisión, orientación, paleta, intensidad, curva temporal, distancia y criterio de limpieza.',
     'Establece presupuesto: cantidad simultánea, rate, lifetime, luces/sombras, overdraw y frecuencia de activación. Prefiere eventos breves y recursos reutilizables a loops permanentes.',
     'Comprueba compatibilidad de clase/propiedades y disponibilidad de assets. Si no hay ID verificado, diseña una alternativa sin asset y decláralo.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-gameplay': [
     'MÉTODO DE MEGA GAMEPLAY:',
     'Modela cada mecánica como un ciclo y una máquina de estados: condición de entrada, acción, validación, cambio de estado, recompensa/coste, feedback, fallo y reinicio.',
     'Especifica variables, propietario, fórmulas, unidades, límites, temporizadores, cooldowns, rarezas y condiciones de elegibilidad. Distingue valores definidos por el usuario de supuestos de diseño.',
     'Prueba con ejemplos numéricos los primeros niveles y casos límite: saldo exacto/insuficiente, máximo, repetición, respawn, jugadores concurrentes y datos inválidos. Para probabilidades confirma que sumen 100% y que los intervalos no se solapen ni dejen huecos.',
     'Calcula fuentes y sumideros de economía, ritmo y crecimiento solo al nivel necesario para la petición. Evita inflación obvia, recompensas repetidas y sistemas extra no solicitados.'
-  ].join('\\n'),
+  ].join('\n'),
   'qa': [
     'MÉTODO DE MEGA QA — REVISOR INDEPENDIENTE:',
     'No des por buena la intención del especialista. Reconstruye R1..Rn desde la petición original y enlaza cada requisito a evidencia concreta de acciones, propiedades, scripts o contratos.',
     'Busca activamente falsos positivos: nombres que prometen una función no implementada, botones sin handlers, eventos sin consumidores, datos aceptados del cliente, rutas supuestas, configuraciones que no ejecutan lógica y geometría descrita pero no construida.',
     'Revisa cinco capas separadas: fidelidad/alcance; contrato y datos; integración entre agentes; seguridad/rendimiento; evidencia de ejecución. Registra severidad, impacto, requisito afectado y corrección mínima.',
     'No permitas que un promedio compense un fallo crítico de fidelidad, seguridad o compatibilidad. Si la corrección no puede demostrarse con datos disponibles, marca parcial/bloqueado; nunca inventes un Play Test.'
-  ].join('\\n')
+  ].join('\n')
 });
 
 function getAgentReasoningProtocol(id) {
