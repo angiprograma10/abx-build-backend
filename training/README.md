@@ -53,6 +53,7 @@ Se añadieron ocho archivos independientes, uno por especialista, con 32 ejemplo
 - `training/mega-mega-fx-professional-v1.jsonl`
 - `training/mega-mega-gameplay-professional-v1.jsonl`
 - `training/mega-qa-professional-v1.jsonl`
+- `training/mega-reasoning-seeds-v2.jsonl`
 
 Cada registro incluye el contrato del especialista, una petición concreta, una respuesta de referencia, procedencia y un identificador estable. Los ejemplos están marcados `verified: false` deliberadamente: son semillas originales de alta calidad, no ejemplos ya revisados en Roblox Studio. No deben entrar a LoRA hasta que una persona compruebe cada salida, especialmente coordenadas, nombres de propiedades, scripts y acciones del plugin.
 
@@ -98,6 +99,7 @@ python training/prepare_sft.py \
   --input training/mega-mega-fx-professional-v1.jsonl \
   --input training/mega-mega-gameplay-professional-v1.jsonl \
   --input training/mega-qa-professional-v1.jsonl \
+  --input training/mega-reasoning-seeds-v2.jsonl \
   --output training/sft/mega-roblox-sft.jsonl
 ```
 
