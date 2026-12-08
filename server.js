@@ -1731,7 +1731,7 @@ app.post('/history/save', rateLimit(60), async (req, res) => {
   const conversationId = req.body?.conversationId;
   if (!clientId || !validConversationId(conversationId)) return res.status(400).json({ ok: false, error: 'Perfil o identificador de trabajo inválido.' });
   if (!historyDbConfigured()) return historyUnavailable(res);
-  if (!Array.isArray(req.body?.messages) || req.body.messages.length > 80) return res.status(400).json({ ok: false, error: 'El historial de mensajes no es válido.' });
+  if (!Array.isArray(req.body?.messages) || req.body.messages.length > 50) return res.status(400).json({ ok: false, error: 'El historial de mensajes no es válido.' });
   try {
     const saved = await saveConversation({ clientId, conversationId, title: req.body?.title, model: req.body?.model, messages: req.body.messages });
     return res.json({ ok: true, conversation: saved });
