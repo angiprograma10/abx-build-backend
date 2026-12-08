@@ -502,12 +502,12 @@ function getGeminiRoleModel(roleId = '') {
     : role && role.env
       ? process.env[role.env] || process.env.GEMINI_MODEL || ''
       : process.env.GEMINI_MODEL || '';
-  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.5-flash-lite';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-4-hydrogen';
 }
 
 function getMegaBaseModel() {
   const configured = process.env.GEMINI_MODEL || '';
-  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.5-flash-lite';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-4-hydrogen';
 }
 
 function getMegaEndpoint() {
@@ -770,41 +770,45 @@ function specialistMessages(roleId, sharedSystemInstruction, message, context, h
 
 
 const preferredBootstrapModels = new Map();
+const bootstrapModelCooldowns = new Map();
 const FREE_BOOTSTRAP_MODELS = Object.freeze([
+  'gemini-4-hydrogen',
   'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
   'gemini-3.6-flash',
   'gemini-3.1-flash-lite'
 ]);
 const FREE_BOOTSTRAP_MODEL_SET = new Set(FREE_BOOTSTRAP_MODELS);
 const PREFERRED_BOOTSTRAP_MODEL_TTL_MS = 5 * 60 * 1000;
+const BOOTSTRAP_OVERLOAD_COOLDOWN_MS = 30 * 1000;
 const isFreeBootstrapModel = value => FREE_BOOTSTRAP_MODEL_SET.has(String(value || '').trim());
 
 function getBootstrapModelCandidates(tierId, roleModel = '') {
   const tierDefaults = {
     'mega-lite': {
       env: 'MEGA_LITE_MODEL',
-      models: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash']
+      models: [...FREE_BOOTSTRAP_MODELS]
     },
     'mega-lite-2': {
       env: 'MEGA_LITE_2_MODEL',
-      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
+      models: [...FREE_BOOTSTRAP_MODELS]
     },
     'mega-lite-3-5': {
       env: 'MEGA_LITE_3_5_MODEL',
-      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
+      models: [...FREE_BOOTSTRAP_MODELS]
     },
     'mega-go': {
       env: 'MEGA_GO_MODEL',
-      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
+      models: [...FREE_BOOTSTRAP_MODELS]
     },
     'mega-max': {
       env: 'MEGA_MAX_MODEL',
-      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
+      models: [...FREE_BOOTSTRAP_MODELS]
     }
   };
   const profile = tierDefaults[tierId] || {
     env: 'MEGA_BOOTSTRAP_MODEL',
-    models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
+    models: [...FREE_BOOTSTRAP_MODELS]
   };
   // MEGA's free tiers must never silently route to a model outside the
   // explicitly reviewed free-model allowlist, even if Render has stale vars.
@@ -894,16 +898,46 @@ function bootstrapRetryDelay(response, retryIndex) {
   const configuredBase = Number(process.env.MEGA_RETRY_BASE_MS);
   const base = Number.isFinite(configuredBase)
     ? Math.max(0, configuredBase)
-    : 750;
+    : 2500;
   const retryAfter = response && response.headers && typeof response.headers.get === 'function'
     ? response.headers.get('retry-after')
     : '';
   const retrySeconds = Number(retryAfter);
   if (Number.isFinite(retrySeconds) && retrySeconds > 0) {
-    return Math.min(5000, retrySeconds * 1000);
+    return Math.min(30000, retrySeconds * 1000);
   }
-  const exponential = Math.min(4000, base * Math.pow(2, retryIndex));
+  const exponential = Math.min(15000, base * Math.pow(2, retryIndex));
   return Math.round(exponential * (0.8 + Math.random() * 0.4));
+}
+
+function nextPacificMidnightMs(now = Date.now()) {
+  const date = new Date(now);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date).map(part => [part.type, part.value]));
+  const localAsUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour),
+    Number(parts.minute),
+    Number(parts.second)
+  );
+  const offsetMs = localAsUtc - now;
+  const nextLocalMidnightAsUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day) + 1,
+    0, 0, 0
+  );
+  return nextLocalMidnightAsUtc - offsetMs;
 }
 
 function parseGradioCompletionEvent(streamText) {
@@ -1056,6 +1090,18 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
           : models;
 
         for (const candidateModel of orderedModels) {
+          const cooldown = bootstrapModelCooldowns.get(candidateModel);
+          if (cooldown && cooldown.until > Date.now()) {
+            failures.push({
+              model: candidateModel,
+              status: cooldown.status,
+              dailyQuota: Boolean(cooldown.dailyQuota),
+              network: Boolean(cooldown.network),
+              cooldown: true
+            });
+            continue;
+          }
+          if (cooldown) bootstrapModelCooldowns.delete(candidateModel);
           const sameModelRetries = 1;
           for (let retry = 0; retry <= sameModelRetries; retry++) {
             if (signal && signal.aborted) {
@@ -1091,6 +1137,14 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
               if (cause && cause.name === 'AbortError') throw cause;
               lastFailure = { status: 503, dailyQuota: false, network: true };
               failures.push({ model: candidateModel, status: 503, network: true });
+              if (retry >= sameModelRetries) {
+                bootstrapModelCooldowns.set(candidateModel, {
+                  until: Date.now() + BOOTSTRAP_OVERLOAD_COOLDOWN_MS,
+                  status: 503,
+                  dailyQuota: false,
+                  network: true
+                });
+              }
               if (retry < sameModelRetries) {
                 await waitForRetry(bootstrapRetryDelay(null, retry), signal);
                 continue;
@@ -1101,6 +1155,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
             const payload = await response.json().catch(() => ({}));
             if (response.ok) {
               activeModel = candidateModel;
+              bootstrapModelCooldowns.delete(candidateModel);
               preferredBootstrapModels.set(bootstrapCandidates.cacheKey, { model: candidateModel, expiresAt: Date.now() + PREFERRED_BOOTSTRAP_MODEL_TTL_MS });
               return payload?.candidates?.[0]?.content?.parts
                 ?.map(part => typeof part.text === 'string' ? part.text : '')
@@ -1110,6 +1165,31 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
             const failure = classifyBootstrapFailure(response.status, payload);
             lastFailure = failure;
             failures.push({ model: candidateModel, status: response.status, dailyQuota: failure.dailyQuota });
+
+            // Avoid hammering models that exhausted their daily quota or are
+            // temporarily overloaded; their quotas/capacity are model-specific.
+            if (failure.dailyQuota) {
+              bootstrapModelCooldowns.set(candidateModel, {
+                until: nextPacificMidnightMs(),
+                status: response.status,
+                dailyQuota: true,
+                network: false
+              });
+            } else if (response.status === 503) {
+              bootstrapModelCooldowns.set(candidateModel, {
+                until: Date.now() + BOOTSTRAP_OVERLOAD_COOLDOWN_MS,
+                status: response.status,
+                dailyQuota: false,
+                network: false
+              });
+            } else if (failure.rateLimited) {
+              bootstrapModelCooldowns.set(candidateModel, {
+                until: Date.now() + 10 * 1000,
+                status: response.status,
+                dailyQuota: false,
+                network: false
+              });
+            }
 
             // Do not retry a hard daily quota/billing exhaustion; a different model
             // may still have separate available capacity, so continue failover.
@@ -1822,7 +1902,9 @@ async function generateMegaResponse({
   const completedSpecialists = new Set();
   // Run independent specialist jobs concurrently while keeping Gemini request
   // pressure bounded. Dependencies are released in later batches.
-  const maxParallelSpecialists = 3;
+  // Gemini free-tier requests are serialised to prevent bursty 429/503 failures.
+  // A dedicated MEGA inference endpoint can safely keep bounded parallelism.
+  const maxParallelSpecialists = getMegaEndpoint() ? 3 : 1;
 
   // Only tasks with unresolved dependencies wait. Independent specialists
   // execute concurrently, and their outputs are combined in the director's
