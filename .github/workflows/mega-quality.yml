@@ -42,7 +42,10 @@ jobs:
           python -c "from gradio import Server; app = Server(); assert callable(app.api); print('Gradio Server API ready')"
 
       - name: Compile MEGA dataset and inference scripts
-        run: python -m py_compile training/validate_dataset.py training/prepare_sft.py training/train_lora.py training/prepare_gemini_dataset.py training/publish_hf_dataset.py mega-hf-space/app.py
+        run: python -m py_compile training/validate_dataset.py training/prepare_sft.py training/train_lora.py training/train_specialist.py training/prepare_gemini_dataset.py training/publish_hf_dataset.py mega-hf-space/app.py
+
+      - name: Run MEGA training safety regression tests
+        run: python -m unittest discover -s training/tests -v
 
       - name: Validate MEGA dataset schema JSON
         run: python -m json.tool training/dataset.schema.json > /dev/null
