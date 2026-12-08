@@ -20,7 +20,7 @@ El backend crea automáticamente las tablas e índices `mega_conversations` y `m
 - Mensajes del usuario y respuestas de MEGA.
 - Fecha de creación y última actualización.
 
-El historial admite hasta 60 trabajos visibles y 80 mensajes por conversación. El sitio también conserva una copia de recuperación local en el navegador cuando la base de datos no está disponible.
+El historial admite hasta 60 trabajos visibles y 50 mensajes por conversación. El sitio también conserva una copia de recuperación local en el navegador cuando la base de datos no está disponible.
 
 ## Privacidad y límites actuales
 
