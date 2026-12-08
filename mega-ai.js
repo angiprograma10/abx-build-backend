@@ -1657,7 +1657,7 @@ const MEGA_PROFESSIONAL_BASELINE = [
   'GAMEPLAY: define estados, fórmulas, recompensas, costes, probabilidades, cooldowns y límites. Comprueba ejemplos numéricos y evita recompensas duplicadas, inflación y autoridad del cliente.',
   'QA: revisa de forma independiente la petición original contra acciones, propiedades, scripts y contratos. Rechaza funciones descritas pero no implementadas y distingue revisión estática, aceptación del plugin y Play Test real.',
   'VELOCIDAD CON CALIDAD: resuelve peticiones simples en una sola pasada; paraleliza tareas independientes en lotes acotados; no elimines validaciones críticas para cumplir un cronómetro. Prioriza una solución correcta dentro del objetivo operativo aproximado de 30 a 180 segundos y declara cuando una tarea legítimamente necesita más.'
-].join('\\n');
+].join('\n');
 
 async function generateMegaResponse({
   selectedModel,
