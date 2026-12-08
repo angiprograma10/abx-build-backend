@@ -89,9 +89,22 @@ function spendDailyToken(clientId, amount = 1) {
   return usageFor(clientId);
 }
 
-const FREE_GEMINI_MODELS = new Set(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
-const FREE_GEMINI_FALLBACKS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];
+const FREE_GEMINI_MODELS = new Set([
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite'
+]);
+const FREE_GEMINI_FALLBACKS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite'
+];
 const ALLOWED_MODELS = new Set([
+  'gemini-4-hydrogen',
   'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
   'gemini-3.6-flash',
