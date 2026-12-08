@@ -47,7 +47,7 @@ test('professional MEGA JSONL examples follow the schema and supported plugin ac
 
 test('reasoning v2 seed pack covers all eight agents and remains excluded from training', () => {
   const file = path.join(root, 'mega-reasoning-seeds-v2.jsonl');
-  const lines = fs.readFileSync(file, 'utf8').split(/\\r?\\n/).filter(Boolean);
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
   assert.equal(lines.length, 8);
   const seen = new Set();
   const specialists = new Set();
