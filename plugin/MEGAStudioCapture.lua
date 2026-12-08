@@ -17,6 +17,7 @@ local running = false
 local permissionGranted = false
 local activeCode = nil
 local lastCaptureAt = 0
+local lastDeliveredRequestId = nil
 
 local Capture = {}
 
@@ -128,9 +129,11 @@ function Capture.Start(connectionCode)
 			end)
 			if success and payload.ok == true and type(payload.capture) == "table" then
 				local requestId = payload.capture.requestId
-				if type(requestId) == "string" and requestId ~= "" then
+				if type(requestId) == "string" and requestId ~= "" and requestId ~= lastDeliveredRequestId then
 					local captureOk, captureResult = pcall(deliverCapture, connectionCode, requestId)
-					if not captureOk then
+					if captureOk and captureResult then
+						lastDeliveredRequestId = requestId
+					elseif not captureOk then
 						warn("[MEGA CAPTURE] " .. tostring(captureResult))
 					end
 				end
