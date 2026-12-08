@@ -3419,7 +3419,12 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       console.error('[MEGA_AI] request_failed', JSON.stringify({
         diagnosticId: requestId,
         code: error.code,
+        phase: cleanText(error.phase, 80),
+        name: cleanText(error.name, 80),
+        causeName: cleanText(error.cause?.name, 80),
+        causeCode: cleanText(error.cause?.code, 80),
         httpStatus: Number(error.httpStatus) || null,
+        primaryEngineFailure: error.primaryEngineFailure || null,
         failures: Array.isArray(error.failures)
           ? error.failures.slice(0, 12).map(item => ({
               model: cleanText(item?.model, 80),
