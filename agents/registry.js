@@ -1,5 +1,7 @@
 'use strict';
 
+const { GLOBAL_REASONING_PROTOCOL, AGENT_REASONING_PROTOCOLS, getAgentReasoningProtocol } = require('./reasoning');
+
 const AGENTS = Object.freeze({
   'mega-chat': Object.freeze({
     name: 'MEGA CHAT',
@@ -310,7 +312,9 @@ function getAgentSystemInstructions(id) {
     GLOBAL_VISUAL_RULE,
     GLOBAL_TOOLBOX_RULE,
     GLOBAL_ENGINEERING_PLAYBOOK,
+    GLOBAL_REASONING_PROTOCOL,
     AGENT_PLAYBOOKS[id] || '',
+    getAgentReasoningProtocol(id),
     'PROTOCOLO DE ENTREGA: no declares una entrega terminada si no puedes respaldar cada criterio con acciones y datos reales. Respeta el alcance. Si el plugin no ofrece una operación necesaria, no la simules: informa la limitación y propone la alternativa compatible más cercana.',
     'PROTOCOLO DE SISTEMA COMPLETO: si la petición implica una mecánica jugable, comprueba si necesita estado, leaderstats, lógica de servidor, remotos, UI cliente, feedback y reglas de compra/progresión. Coordina especialistas y conecta los contratos; no entregues solo un script aislado si el jugador necesita una interfaz para usarlo.',
     'CICLO DE AUTORREVISIÓN OBLIGATORIO: antes de responder, puntúa internamente cada criterio aplicable de 0 a 2: fidelidad exacta, cobertura de requisitos, compatibilidad con acciones reales, coherencia entre dominios, calidad visual/espacial, seguridad, rendimiento y verificabilidad. Un 0 en fidelidad, cobertura, compatibilidad o seguridad obliga a corregir o declarar el bloqueo; no compenses un fallo crítico con un promedio alto. Elimina extras no pedidos. Separa claramente inspección estática, pruebas automatizadas y Play Test real; nunca conviertas una capacidad reportada en evidencia de ejecución.'
@@ -326,6 +330,8 @@ module.exports = {
   GLOBAL_VISUAL_RULE,
   GLOBAL_TOOLBOX_RULE,
   GLOBAL_ENGINEERING_PLAYBOOK,
+  GLOBAL_REASONING_PROTOCOL,
+  AGENT_REASONING_PROTOCOLS,
   AGENT_PLAYBOOKS,
   getAgent,
   getAgentSystemInstructions,
