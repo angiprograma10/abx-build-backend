@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "purpose": "Regression benchmark for MEGA specialist reasoning, scope fidelity, dependency planning, plugin compatibility and independent QA. These cases evaluate prompts and generated plans; they do not train base-model weights.",
+  "purpose": "Regression benchmark for MEGA specialist reasoning, scope fidelity, dependency planning, plugin compatibility and independent QA. These cases evaluate prompts and generated plans; they do not train base-model weights. This benchmark does not train Gemini weights.",
   "scoring": {
     "scale": "0-2",
     "critical": [
