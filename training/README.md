@@ -41,6 +41,25 @@ Cada línea JSONL usa el esquema de `training/dataset.schema.json`:
 
 **Solo los ejemplos con `verified: true` entran al entrenamiento.** Los ejemplos piloto existentes no se consideran verificados automáticamente. No entrenar con respuestas que tengan acciones incorrectas, APIs inventadas, coordenadas defectuosas, código inseguro, contenido privado o material sin permiso.
 
+## Corpus profesional inicial v1
+
+Se añadieron ocho archivos independientes, uno por especialista, con 16 ejemplos originales sintéticos:
+
+- `training/mega-mega-chat-professional-v1.jsonl`
+- `training/mega-mega-director-professional-v1.jsonl`
+- `training/mega-mega-build-professional-v1.jsonl`
+- `training/mega-mega-scripting-professional-v1.jsonl`
+- `training/mega-mega-ui-professional-v1.jsonl`
+- `training/mega-mega-fx-professional-v1.jsonl`
+- `training/mega-mega-gameplay-professional-v1.jsonl`
+- `training/mega-qa-professional-v1.jsonl`
+
+Cada registro incluye el contrato del especialista, una petición concreta, una respuesta de referencia, procedencia y un identificador estable. Los ejemplos están marcados `verified: false` deliberadamente: son semillas originales de alta calidad, no ejemplos ya revisados en Roblox Studio. No deben entrar a LoRA hasta que una persona compruebe cada salida, especialmente coordenadas, nombres de propiedades, scripts y acciones del plugin.
+
+El conjunto reservado de evaluación vive en `training/evaluations/`. Incluye casos de CHAT, DIRECTOR, BUILD, SCRIPTING, UI, FX, GAMEPLAY y QA. **No mezclar esos prompts de evaluación con el entrenamiento.** Se deben ejecutar contra el modelo base y el adaptador para comparar calidad sin fuga de datos.
+
+CI comprueba JSONL, metadatos, estructura de respuesta y compatibilidad de cada acción con `validateAction`. Esa validación determinista no sustituye una revisión visual ni Play Test en Studio.
+
 ## Flujo
 
 1. Crear ejemplos originales para cada especialista.
@@ -59,13 +78,24 @@ Cada línea JSONL usa el esquema de `training/dataset.schema.json`:
 Validar el dataset:
 
 ```bash
-python training/validate_dataset.py training/mega-build-pilot.jsonl
+for dataset in training/mega-*-professional-v1.jsonl; do
+  python training/validate_dataset.py "$dataset"
+done
 ```
 
 Preparar SFT usando solo ejemplos verificados:
 
 ```bash
-python training/prepare_sft.py --input training/mega-build-pilot.jsonl --output training/sft/mega-roblox-sft.jsonl
+python training/prepare_sft.py \
+  --input training/mega-mega-chat-professional-v1.jsonl \
+  --input training/mega-mega-director-professional-v1.jsonl \
+  --input training/mega-mega-build-professional-v1.jsonl \
+  --input training/mega-mega-scripting-professional-v1.jsonl \
+  --input training/mega-mega-ui-professional-v1.jsonl \
+  --input training/mega-mega-fx-professional-v1.jsonl \
+  --input training/mega-mega-gameplay-professional-v1.jsonl \
+  --input training/mega-qa-professional-v1.jsonl \
+  --output training/sft/mega-roblox-sft.jsonl
 ```
 
 Instalar las dependencias de entrenamiento en un entorno con GPU compatible:
