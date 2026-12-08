@@ -32,7 +32,7 @@ const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const DEFAULT_OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-5.4-mini';
 
 const CONFIG = Object.freeze({
-  bodyLimit: '256kb',
+  bodyLimit: '3mb',
   maxMessageLength: 4000,
   maxHistoryItems: 20,
   maxHistoryText: 1800,
@@ -53,6 +53,10 @@ const CONFIG = Object.freeze({
 });
 
 const sessions = new Map();
+const liveCaptures = new Map();
+const MAX_LIVE_CAPTURE_SESSIONS = 12;
+const MAX_CAPTURE_BASE64_LENGTH = 900000;
+const LIVE_CAPTURE_TTL_MS = 3 * 60 * 1000;
 const rateBuckets = new Map();
 // MVP daily quota ledger. Before a public launch, persist this in a database:
 // Render instances can restart or scale, so in-memory quotas are not durable.
@@ -1494,7 +1498,7 @@ function validPluginCapabilities(value) {
     .filter(item => item.length <= 80 && /^[A-Z][A-Z0-9_]{1,79}$/.test(item)))];
 }
 
-const PLUGIN_FEATURES = new Set(['QUEUE_AUTO_CONTINUE','QUEUE_PROGRESS_UI','ACTION_RESULT_MEMORY','NATIVE_STUD_SURFACES','STUD_UI_ACCENTS','SEMANTIC_COLOR_FALLBACKS','RGB_COLOR_SUPPORT']);
+const PLUGIN_FEATURES = new Set(['QUEUE_AUTO_CONTINUE','QUEUE_PROGRESS_UI','ACTION_RESULT_MEMORY','NATIVE_STUD_SURFACES','STUD_UI_ACCENTS','SEMANTIC_COLOR_FALLBACKS','RGB_COLOR_SUPPORT','STUDIO_SCREEN_CAPTURE']);
 
 function validPluginFeatures(value) {
   if (!Array.isArray(value)) return [];
@@ -1512,7 +1516,9 @@ function makeSession() {
     projectMemory: [],
     lastPollAt: 0,
     chatBusy: false,
-    chatProgress: null
+    chatProgress: null,
+    pendingCapture: null,
+    latestCapture: null
   };
 }
 
@@ -1790,6 +1796,8 @@ app.post('/connect', rateLimit(30), (req, res) => {
       version: session.plugin.version || null,
       capabilitiesReceived: session.plugin.capabilities.length,
       featuresReceived: session.plugin.features.length,
+      capabilities: session.plugin.capabilities,
+      features: session.plugin.features,
       metadataReported: Boolean(session.plugin.reportedAt)
     },
     note: 'La recepción de capacidades no garantiza que cada acción haya sido verificada en Roblox Studio.'
@@ -1856,6 +1864,117 @@ app.post('/send', rateLimit(60), (req, res) => {
     queued: true,
     queuedActions: actionsToQueue.length,
     queueLength: session.queue.length
+  });
+});
+
+
+app.post('/capture/request', rateLimit(30), (req, res) => {
+  const code = validCode(req.body?.code);
+  const session = code ? getSession(code) : null;
+  if (!session || !session.connected) {
+    return res.status(404).json({ ok: false, error: 'Plugin de Studio no conectado.' });
+  }
+  if (!session.plugin.features.includes('STUDIO_SCREEN_CAPTURE')) {
+    return res.status(409).json({
+      ok: false,
+      code: 'PLUGIN_CAPTURE_UNAVAILABLE',
+      error: 'El plugin instalado todavía no anuncia la función de capturas de Studio.'
+    });
+  }
+  const requestId = cleanText(req.body?.requestId, 100);
+  if (!/^[a-zA-Z0-9_-]{8,100}$/.test(requestId)) {
+    return res.status(400).json({ ok: false, error: 'Identificador de captura inválido.' });
+  }
+  session.pendingCapture = {
+    requestId,
+    requestedAt: Date.now(),
+    requestedBy: 'active-web-work'
+  };
+  return res.json({ ok: true, requested: true, requestId });
+});
+
+app.get('/capture/poll/:code', rateLimit(120), (req, res) => {
+  const code = validCode(req.params.code);
+  const session = code ? getSession(code) : null;
+  if (!session || !session.connected) {
+    return res.status(404).json({ ok: false, capture: null });
+  }
+  const pending = session.pendingCapture;
+  if (!pending || Date.now() - pending.requestedAt > 30000) {
+    if (pending) session.pendingCapture = null;
+    return res.json({ ok: true, capture: null });
+  }
+  return res.json({
+    ok: true,
+    capture: {
+      requestId: pending.requestId,
+      requestedAt: new Date(pending.requestedAt).toISOString()
+    }
+  });
+});
+
+app.post('/capture', rateLimit(20), (req, res) => {
+  const code = validCode(req.body?.code);
+  const session = code ? getSession(code) : null;
+  if (!session || !session.connected) {
+    return res.status(404).json({ ok: false, error: 'Plugin de Studio no conectado.' });
+  }
+  const requestId = cleanText(req.body?.requestId, 100);
+  const imageBase64 = req.body?.imageBase64;
+  if (!session.pendingCapture || session.pendingCapture.requestId !== requestId ||
+      Date.now() - session.pendingCapture.requestedAt > 30000) {
+    return res.status(409).json({ ok: false, error: 'La solicitud de captura expiró o ya fue atendida.' });
+  }
+  if (typeof imageBase64 !== 'string' || imageBase64.length < 1000 ||
+      imageBase64.length > MAX_CAPTURE_BASE64_LENGTH ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) {
+    return res.status(413).json({ ok: false, error: 'La imagen no es válida o supera el límite de tamaño.' });
+  }
+  const pngHeader = Buffer.from(imageBase64.slice(0, 32), 'base64');
+  if (pngHeader.length < 8 || pngHeader.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+    return res.status(415).json({ ok: false, error: 'Solo se aceptan capturas PNG de Roblox Studio.' });
+  }
+
+  const now = Date.now();
+  for (const [captureCode, capture] of liveCaptures) {
+    if (now - capture.capturedAt > LIVE_CAPTURE_TTL_MS) liveCaptures.delete(captureCode);
+  }
+  if (!liveCaptures.has(code) && liveCaptures.size >= MAX_LIVE_CAPTURE_SESSIONS) {
+    const oldest = [...liveCaptures.entries()].sort((a, b) => a[1].capturedAt - b[1].capturedAt)[0];
+    if (oldest) liveCaptures.delete(oldest[0]);
+  }
+  const capture = {
+    requestId,
+    capturedAt: now,
+    mimeType: 'image/png',
+    imageBase64
+  };
+  liveCaptures.set(code, capture);
+  session.latestCapture = {
+    requestId,
+    capturedAt: now,
+    mimeType: 'image/png'
+  };
+  session.pendingCapture = null;
+  return res.json({ ok: true, received: true, capturedAt: new Date(now).toISOString() });
+});
+
+app.get('/capture/latest/:code', rateLimit(90), (req, res) => {
+  const code = validCode(req.params.code);
+  const session = code ? getSession(code) : null;
+  const capture = code ? liveCaptures.get(code) : null;
+  if (!session || !capture || Date.now() - capture.capturedAt > LIVE_CAPTURE_TTL_MS) {
+    if (code) liveCaptures.delete(code);
+    return res.json({ ok: true, capture: null });
+  }
+  return res.json({
+    ok: true,
+    capture: {
+      requestId: capture.requestId,
+      capturedAt: new Date(capture.capturedAt).toISOString(),
+      mimeType: capture.mimeType,
+      imageBase64: capture.imageBase64
+    }
   });
 });
 
@@ -2780,9 +2899,9 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     /\b(juego|game|mapa|map|obby|casa|edificio|estadio|castillo|tienda|sistema|inventario|monedas|checkpoints|interfaz|dashboard|menú|menu|construcción|construccion|detallad[oa]|completo|profesional|varios|múltiples|multiples|scripts|mecánica|mecanica)\b/i.test(message)
   );
   try {
-    if (selectedProvider === 'mega' && req.body?.designOnly === true) {
+    if (selectedProvider === 'mega' && req.body?.designOnly === true && isVisualDesignRequest(message)) {
       updateChatProgress({ stage: 'design-options', message: 'MEGA está preparando tres propuestas visuales.', agents: [
-        { specialist: /\\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\\b/i.test(message) ? 'mega-ui' : 'mega-build', status: 'working', actionCount: 0 }
+        { specialist: /(?:interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)/i.test(message) ? 'mega-ui' : 'mega-build', status: 'working', actionCount: 0 }
       ] });
       const proposalResult = await generateMegaDesignOptions({
         selectedModel: model,
@@ -3320,11 +3439,15 @@ const cleanupTimer = setInterval(() => {
   for (const [code, session] of sessions) {
     if (now - session.lastSeen > CONFIG.sessionTtlMs) {
       sessions.delete(code);
+      liveCaptures.delete(code);
     }
   }
 
   for (const [key, bucket] of rateBuckets) {
     if (now >= bucket.resetAt) rateBuckets.delete(key);
+  }
+  for (const [code, capture] of liveCaptures) {
+    if (now - capture.capturedAt > LIVE_CAPTURE_TTL_MS) liveCaptures.delete(code);
   }
 
   // Keep only the current daily token ledger to avoid unbounded in-memory growth.
