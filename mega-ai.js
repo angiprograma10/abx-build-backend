@@ -988,6 +988,7 @@ async function callGradioSpace({ endpoint, headers, workingMessages, temperature
     error.code = 'MEGA_CONNECTION_FAILED';
     error.httpStatus = 503;
     error.phase = 'gradio-result';
+    error.causeCode = String(cause && (cause.cause?.code || cause.code) || '').slice(0, 80);
     error.cause = cause;
     throw error;
   }
@@ -1259,7 +1260,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
         code: error.code || 'UNKNOWN',
         phase: error.phase || null,
         httpStatus: Number(error.httpStatus) || null,
-        causeCode: error.cause && error.cause.code ? String(error.cause.code).slice(0, 80) : null
+        causeCode: error.causeCode || (error.cause && error.cause.code ? String(error.cause.code).slice(0, 80) : null)
       };
       throw fallbackError;
     }
