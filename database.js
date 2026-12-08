@@ -60,11 +60,11 @@ async function ensureSchema() {
 
 function normalizeMessages(messages) {
   if (!Array.isArray(messages)) throw new TypeError('El historial debe ser una lista.');
-  return messages.slice(-80).map(item => {
+  return messages.slice(-50).map(item => {
     const role = item?.role === 'model' ? 'assistant' : item?.role;
     if (!['user', 'assistant'].includes(role)) throw new TypeError('Rol de mensaje inválido.');
     if (typeof item?.content !== 'string' || !item.content.trim()) throw new TypeError('Mensaje vacío o inválido.');
-    return { role, content: item.content.trim().slice(0, 8000) };
+    return { role, content: item.content.trim().slice(0, 4000) };
   });
 }
 
