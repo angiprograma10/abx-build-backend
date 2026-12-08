@@ -1518,7 +1518,8 @@ function makeSession() {
     chatBusy: false,
     chatProgress: null,
     pendingCapture: null,
-    latestCapture: null
+    latestCapture: null,
+    captureOwnerClientId: null
   };
 }
 
@@ -1882,9 +1883,12 @@ app.post('/capture/request', rateLimit(30), (req, res) => {
     });
   }
   const requestId = cleanText(req.body?.requestId, 100);
+  const clientId = validClientId(req.body?.clientId);
+  if (!clientId) return res.status(400).json({ ok: false, error: 'Perfil de usuario inválido para capturas.' });
   if (!/^[a-zA-Z0-9_-]{8,100}$/.test(requestId)) {
     return res.status(400).json({ ok: false, error: 'Identificador de captura inválido.' });
   }
+  session.captureOwnerClientId = clientId;
   session.pendingCapture = {
     requestId,
     requestedAt: Date.now(),
@@ -1962,8 +1966,12 @@ app.post('/capture', rateLimit(20), (req, res) => {
 app.get('/capture/latest/:code', rateLimit(90), (req, res) => {
   const code = validCode(req.params.code);
   const session = code ? getSession(code) : null;
+  const clientId = validClientId(req.query?.clientId);
   const capture = code ? liveCaptures.get(code) : null;
-  if (!session || !capture || Date.now() - capture.capturedAt > LIVE_CAPTURE_TTL_MS) {
+  if (!session || !clientId || session.captureOwnerClientId !== clientId) {
+    return res.status(403).json({ ok: false, error: 'No tienes permiso para consultar estas capturas.' });
+  }
+  if (!capture || Date.now() - capture.capturedAt > LIVE_CAPTURE_TTL_MS) {
     if (code) liveCaptures.delete(code);
     return res.json({ ok: true, capture: null });
   }
@@ -2914,7 +2922,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         signal: controller.signal
       });
       updateChatProgress({ stage: 'design-options-ready', message: 'Las tres propuestas visuales están listas. Elige una para continuar.', agents: [
-        { specialist: /\\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\\b/i.test(message) ? 'mega-ui' : 'mega-build', status: 'completed', actionCount: 0 }
+        { specialist: /(?:interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)/i.test(message) ? 'mega-ui' : 'mega-build', status: 'completed', actionCount: 0 }
       ] });
       return res.json({
         ok: true,
