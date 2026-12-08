@@ -502,12 +502,12 @@ function getGeminiRoleModel(roleId = '') {
     : role && role.env
       ? process.env[role.env] || process.env.GEMINI_MODEL || ''
       : process.env.GEMINI_MODEL || '';
-  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.5-flash-lite';
 }
 
 function getMegaBaseModel() {
   const configured = process.env.GEMINI_MODEL || '';
-  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.6-flash';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.5-flash-lite';
 }
 
 function getMegaEndpoint() {
@@ -791,20 +791,20 @@ function getBootstrapModelCandidates(tierId, roleModel = '') {
     },
     'mega-lite-3-5': {
       env: 'MEGA_LITE_3_5_MODEL',
-      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
     },
     'mega-go': {
       env: 'MEGA_GO_MODEL',
-      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
     },
     'mega-max': {
       env: 'MEGA_MAX_MODEL',
-      models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
     }
   };
   const profile = tierDefaults[tierId] || {
     env: 'MEGA_BOOTSTRAP_MODEL',
-    models: ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+    models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']
   };
   // MEGA's free tiers must never silently route to a model outside the
   // explicitly reviewed free-model allowlist, even if Render has stale vars.
