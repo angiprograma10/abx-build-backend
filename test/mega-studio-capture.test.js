@@ -1,0 +1,68 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { app } = require('../server');
+
+test('Studio capture relay requires the feature, verifies owner, and serves only the latest PNG temporarily', async t => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const post = async (path, payload) => {
+    const response = await fetch(base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return { response, data: await response.json() };
+  };
+
+  const code = String(10000 + crypto.randomInt(0, 90000));
+  const clientId = 'capture-test-client-0123456789';
+  const requestId = 'capture_request_001';
+
+  const registered = await post('/register', { code });
+  assert.equal(registered.response.status, 200);
+
+  const connected = await post('/connect', { code });
+  assert.equal(connected.data.connected, true);
+
+  const unsupported = await post('/capture/request', { code, clientId, requestId });
+  assert.equal(unsupported.response.status, 409);
+
+  const announced = await post('/connect', {
+    code,
+    pluginVersion: '10.3.1',
+    capabilities: [],
+    features: ['STUDIO_SCREEN_CAPTURE'],
+  });
+  assert.equal(announced.data.plugin.features.includes('STUDIO_SCREEN_CAPTURE'), true);
+
+  const requested = await post('/capture/request', { code, clientId, requestId });
+  assert.equal(requested.data.requested, true);
+
+  const polledResponse = await fetch(base + '/capture/poll/' + code);
+  const polled = await polledResponse.json();
+  assert.equal(polled.capture.requestId, requestId);
+
+  const png = Buffer.alloc(1200, 7);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);
+  const imageBase64 = png.toString('base64');
+  const uploaded = await post('/capture', { code, requestId, imageBase64 });
+  assert.equal(uploaded.data.received, true);
+
+  const latestResponse = await fetch(base + '/capture/latest/' + code + '?clientId=' + clientId);
+  const latest = await latestResponse.json();
+  assert.equal(latest.capture.mimeType, 'image/png');
+  assert.equal(latest.capture.imageBase64, imageBase64);
+
+  const deniedResponse = await fetch(base + '/capture/latest/' + code + '?clientId=other-profile-id-123456');
+  assert.equal(deniedResponse.status, 403);
+
+  const unchangedResponse = await fetch(base + '/capture/latest/' + code + '?clientId=' + clientId + '&since=' + (Date.now() + 1000));
+  const unchanged = await unchangedResponse.json();
+  assert.equal(unchanged.capture, null);
+});
