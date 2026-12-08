@@ -3,6 +3,7 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
+const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, closeDatabase } = require('./database');
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, isComplexGeometryRequest } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext } = require('./agents/plugin-context');
@@ -1584,7 +1585,7 @@ app.use(cors({
     if (corsOriginAllowed(origin)) return callback(null, true);
     return callback(new Error('Origin not allowed by CORS'));
   },
-  methods: ['GET', 'POST', 'OPTIONS'],
+  methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   maxAge: 600
 }));
@@ -1624,7 +1625,8 @@ app.get('/health', (_req, res) => {
     aiConfigured: Boolean(megaStatus.configured || GEMINI_API_KEY),
     providers: {
       gemini: Boolean(GEMINI_API_KEY)
-    }
+    },
+    historyDatabaseConfigured: historyDbConfigured()
   });
 });
 
@@ -1695,6 +1697,54 @@ app.post('/usage', rateLimit(60), (req, res) => {
   return res.json({ ok: true, usage: usageFor(clientId) });
 });
 
+function validConversationId(value) {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function historyUnavailable(res) {
+  return res.status(503).json({ ok: false, code: 'HISTORY_DATABASE_NOT_CONFIGURED', error: 'El historial necesita una base PostgreSQL. Configura DATABASE_URL en el backend de Render.' });
+}
+
+app.get('/history', rateLimit(60), async (req, res) => {
+  const clientId = validClientId(req.query?.clientId);
+  if (!clientId) return res.status(400).json({ ok: false, error: 'Identificador de perfil inválido.' });
+  if (!historyDbConfigured()) return historyUnavailable(res);
+  try { return res.json({ ok: true, conversations: await listConversations(clientId) }); }
+  catch (error) { console.error('[HISTORY] list_failed', cleanText(error?.message, 180)); return res.status(503).json({ ok: false, error: 'No se pudo cargar el historial. Inténtalo de nuevo.' }); }
+});
+
+app.get('/history/:id', rateLimit(90), async (req, res) => {
+  const clientId = validClientId(req.query?.clientId);
+  const id = req.params.id;
+  if (!clientId || !validConversationId(id)) return res.status(400).json({ ok: false, error: 'Perfil o trabajo inválido.' });
+  if (!historyDbConfigured()) return historyUnavailable(res);
+  try {
+    const conversation = await getConversation(clientId, id);
+    if (!conversation) return res.status(404).json({ ok: false, error: 'No se encontró este trabajo en tu historial.' });
+    return res.json({ ok: true, conversation });
+  } catch (error) { console.error('[HISTORY] read_failed', cleanText(error?.message, 180)); return res.status(503).json({ ok: false, error: 'No se pudo abrir este trabajo.' }); }
+});
+
+app.post('/history/save', rateLimit(60), async (req, res) => {
+  const clientId = validClientId(req.body?.clientId);
+  const conversationId = req.body?.conversationId;
+  if (!clientId || !validConversationId(conversationId)) return res.status(400).json({ ok: false, error: 'Perfil o identificador de trabajo inválido.' });
+  if (!historyDbConfigured()) return historyUnavailable(res);
+  if (!Array.isArray(req.body?.messages) || req.body.messages.length > 80) return res.status(400).json({ ok: false, error: 'El historial de mensajes no es válido.' });
+  try {
+    const saved = await saveConversation({ clientId, conversationId, title: req.body?.title, model: req.body?.model, messages: req.body.messages });
+    return res.json({ ok: true, conversation: saved });
+  } catch (error) { console.error('[HISTORY] save_failed', cleanText(error?.message, 180)); return res.status(400).json({ ok: false, error: 'No se pudo guardar este trabajo. Comprueba el contenido e inténtalo de nuevo.' }); }
+});
+
+app.delete('/history/:id', rateLimit(30), async (req, res) => {
+  const clientId = validClientId(req.query?.clientId);
+  const id = req.params.id;
+  if (!clientId || !validConversationId(id)) return res.status(400).json({ ok: false, error: 'Perfil o trabajo inválido.' });
+  if (!historyDbConfigured()) return historyUnavailable(res);
+  try { return res.json({ ok: true, deleted: await deleteConversation(clientId, id) }); }
+  catch (error) { console.error('[HISTORY] delete_failed', cleanText(error?.message, 180)); return res.status(503).json({ ok: false, error: 'No se pudo eliminar este trabajo.' }); }
+});
 app.post('/connect', rateLimit(30), (req, res) => {
   const code = validCode(req.body?.code);
   const session = code ? getSession(code) : null;
@@ -3256,7 +3306,7 @@ function shutdown(signal) {
   server.close(() => {
     sessions.clear();
     rateBuckets.clear();
-    process.exit(0);
+    closeDatabase().finally(() => process.exit(0));
   });
 
   setTimeout(() => process.exit(1), 10000).unref();
@@ -3264,7 +3314,12 @@ function shutdown(signal) {
 
 if (require.main === module) {
   server = app.listen(PORT, () => {
-    console.log(`ABX Build Backend escuchando en el puerto ${PORT}`);
+    console.log('MEGA Backend escuchando en el puerto ' + PORT);
+    if (historyDbConfigured()) {
+      ensureSchema().then(() => console.log('[HISTORY] PostgreSQL listo')).catch(error => console.error('[HISTORY] PostgreSQL no disponible:', cleanText(error?.message, 180)));
+    } else {
+      console.warn('[HISTORY] DATABASE_URL no configurada; historial persistente desactivado.');
+    }
   });
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
