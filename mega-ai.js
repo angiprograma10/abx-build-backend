@@ -1579,6 +1579,70 @@ function fallbackSpecialists(message) {
   return tasks.slice(0, 5);
 }
 
+
+function isVisualDesignRequest(message) {
+  return /\\b(crea|crear|construye|construir|diseña|diseñar|modela|modelar|arma|monta|mapa|casa|edificio|torre|estadio|castillo|escenario|interfaz|hud|men[uú]|tienda visual|decoraci[oó]n|fachada)\\b/i.test(String(message || ''));
+}
+
+async function generateMegaDesignOptions({ selectedModel, message, history = [], signal }) {
+  const tier = getMegaTier(selectedModel);
+  const roleId = /\\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\\b/i.test(message)
+    ? 'mega-ui'
+    : 'mega-build';
+  const tierInstruction = tier
+    ? '\\n\\nPERFIL ' + tier.name.toUpperCase() + ':\\n' + tier.instruction
+    : '';
+  const messages = [
+    {
+      role: 'system',
+      content: roleSystemPrompt(roleId, SYSTEM_INSTRUCTION + '\\n\\n' + UNIVERSAL_EXECUTION_STANDARD + tierInstruction +
+        '\\n\\nMODO PROPUESTAS: todavía NO construyas ni generes acciones. Diseña tres direcciones visuales distintas y viables para Roblox Studio. No reveles deliberación privada; entrega solo decisiones resumidas.')
+    },
+    ...normalizeHistory(history),
+    {
+      role: 'user',
+      content: 'PETICIÓN ORIGINAL:\\n' + String(message || '').slice(0, 4000) +
+        '\\n\\nDevuelve SOLO JSON válido con {"reply":"elige una de estas tres direcciones","actions":[],"designOptions":[{"id":"option-1","title":"...","style":"...","description":"...","palette":["#123456","#123456","#123456"],"preview":"structure|environment|ui|organic"}]}. ' +
+        'Genera exactamente tres opciones claramente diferentes entre sí. Cada opción debe describir composición, materiales, proporciones y jerarquía visual adecuados al alcance original. Conserva todas las restricciones del usuario; no inventes mecánicas ni extras. Palette debe contener exactamente tres colores HEX. Preview indica el tipo de miniatura vectorial que se puede dibujar en la web.'
+    }
+  ];
+  const generated = await callMegaModel({
+    roleId,
+    messages,
+    signal,
+    maxTokens: tier ? Math.min(3600, Math.max(2200, tier.directorTokens)) : 2600,
+    temperature: 0.35,
+    tierId: tier ? tier.id : 'default'
+  });
+  const rawOptions = Array.isArray(generated.parsed.designOptions) ? generated.parsed.designOptions : [];
+  const safeOptions = rawOptions.slice(0, 3).map((item, index) => {
+    const palette = Array.isArray(item?.palette) ? item.palette.slice(0, 3).map(color =>
+      typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null
+    ) : [];
+    if (palette.length !== 3 || palette.some(color => !color)) return null;
+    const preview = ['structure', 'environment', 'ui', 'organic'].includes(item?.preview) ? item.preview : 'structure';
+    return {
+      id: 'option-' + (index + 1),
+      title: String(item?.title || ('Propuesta ' + (index + 1))).slice(0, 64),
+      style: String(item?.style || 'Diseño MEGA').slice(0, 64),
+      description: String(item?.description || '').slice(0, 420),
+      palette,
+      preview
+    };
+  }).filter(Boolean);
+  if (safeOptions.length !== 3) {
+    const error = new Error('MEGA no generó tres propuestas visuales con paletas válidas.');
+    error.code = 'MEGA_DESIGN_OPTIONS_INVALID';
+    throw error;
+  }
+  return {
+    reply: typeof generated.parsed.reply === 'string' ? generated.parsed.reply.slice(0, 500) : 'Selecciona una dirección visual para continuar.',
+    designOptions: safeOptions,
+    model: generated.model,
+    provider: generated.provider || 'unknown'
+  };
+}
+
 async function generateMegaResponse({
   selectedModel,
   message,
@@ -1587,8 +1651,13 @@ async function generateMegaResponse({
   projectContext = '',
   systemInstruction,
   signal,
-  maxActions = 30
+  maxActions = 30,
+  onProgress = () => {}
 }) {
+  const publishProgress = (stage, message, agents = []) => {
+    try { onProgress({ stage, message, agents, updatedAt: new Date().toISOString() }); } catch (_error) {}
+  };
+  publishProgress('planning', 'MEGA DIRECTOR está organizando los requisitos.');
   const normalizedHistory = normalizeHistory(history);
   const changeMode = classifyChangeMode(message);
   const tier = getMegaTier(selectedModel);
@@ -1626,6 +1695,7 @@ async function generateMegaResponse({
     // Clear one-domain tasks skip the director round trip.
     tasks = [{ specialist: fastSpecialist, task: message, dependsOn: [] }];
   } else if (isDirector) {
+    publishProgress('director', 'MEGA DIRECTOR está definiendo tareas y dependencias.');
     const planPrompt = [
       { role: 'system', content: roleSystemPrompt('mega-director', tierSystemInstruction) },
       ...normalizedHistory,
@@ -1688,6 +1758,7 @@ async function generateMegaResponse({
   }
 
   if (!tasks.length) {
+    publishProgress('completed', 'Análisis terminado; no se necesitan cambios en Studio.', []);
     return {
       reply: reply || 'No hace falta crear ni modificar objetos para responder a esta solicitud.',
       actions: [],
@@ -1698,6 +1769,8 @@ async function generateMegaResponse({
 
   const results = [];
   const pending = tasks.map((task, index) => ({ ...task, index }));
+  const progressAgents = tasks.map(task => ({ specialist: task.specialist, status: 'queued', actionCount: 0 }));
+  publishProgress('agents', 'Especialistas preparados; iniciando trabajos en paralelo.', progressAgents);
   const completedSpecialists = new Set();
   // Run independent specialist jobs concurrently while keeping Gemini request
   // pressure bounded. Dependencies are released in later batches.
@@ -1715,6 +1788,11 @@ async function generateMegaResponse({
     );
     if (!ready.length) ready = [pending[0]]; // Break malformed dependency cycles safely.
     const batch = ready.slice(0, maxParallelSpecialists);
+    for (const task of batch) {
+      const state = progressAgents.find(agent => agent.specialist === task.specialist);
+      if (state) state.status = 'working';
+    }
+    publishProgress('agents', 'Los especialistas están trabajando en paralelo.', progressAgents);
 
     const batchResults = await Promise.all(batch.map(async task => {
       const previousContext = results.map(result => ({
@@ -1760,9 +1838,15 @@ async function generateMegaResponse({
     for (const result of batchResults) {
       results.push(result);
       completedSpecialists.add(result.specialist);
+      const state = progressAgents.find(agent => agent.specialist === result.specialist);
+      if (state) {
+        state.status = 'completed';
+        state.actionCount = result.actions.length;
+      }
       const pendingIndex = pending.findIndex(item => item.index === result.index);
       if (pendingIndex >= 0) pending.splice(pendingIndex, 1);
     }
+    publishProgress('agents', 'Entregas recibidas; comprobando las dependencias restantes.', progressAgents);
   }
 
   results.sort((a, b) => a.index - b.index);
@@ -1797,6 +1881,7 @@ async function generateMegaResponse({
       throw error;
     }
   }
+  publishProgress('review', 'MEGA QA está auditando la integración, los requisitos y la geometría.', progressAgents);
   const reviewContext = [
     projectContext,
     projectBrief ? 'RESUMEN DEL PROYECTO:\n' + projectBrief : '',
@@ -1886,6 +1971,7 @@ async function generateMegaResponse({
     throw error;
   }
 
+  publishProgress('completed', 'Revisión terminada; el plan está listo para validación del plugin.', progressAgents);
   return {
     reply: finalParsed.reply || reply || 'MEGA terminó el plan de especialistas.',
     actions: guardIncrementalActions(finalParsed.actions, changeMode, message),
@@ -1936,5 +2022,7 @@ module.exports = {
   guardIncrementalActions,
   analyzeActionGeometry,
   isComplexGeometryRequest,
+  isVisualDesignRequest,
+  generateMegaDesignOptions,
   generateMegaResponse
 };
