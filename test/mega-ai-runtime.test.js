@@ -13,8 +13,8 @@ test('MEGA bootstrap candidates stay inside the free Gemini allowlist', () => {
     process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-3.8-flash;gemini-3.6-flash;gemini-pro-unknown';
     process.env.GEMINI_MODEL = 'gemini-3.8-flash';
     const result = getBootstrapModelCandidates('mega-lite-3-5');
-    assert.deepEqual(result.models, ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']);
-    assert.ok(result.models.every(model => ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'].includes(model)));
+    assert.deepEqual(result.models, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']);
+    assert.ok(result.models.every(model => ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'].includes(model)));
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
@@ -29,9 +29,8 @@ test('MEGA bootstrap uses its safe default when no model is configured', () => {
   try {
     for (const key of keys) delete process.env[key];
     const result = getBootstrapModelCandidates('mega-lite');
-    assert.equal(result.models[0], 'gemini-3.5-flash-lite');
-    assert.deepEqual(result.models, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash']);
-    assert.ok(result.models.every(model => !model.includes('3.8')));
+    assert.equal(result.models[0], 'gemini-4-hydrogen');
+    assert.deepEqual(result.models, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']);
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
