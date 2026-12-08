@@ -457,7 +457,7 @@ test('sanitizes final quota and overload errors instead of surfacing provider te
   }
 });
 
-test('runs independent specialists in parallel to reduce MEGA response time', async () => {
+test('serializes independent specialists on the temporary Gemini runtime to reduce free-tier bursts', async () => {
   const env = {
     url: process.env.MEGA_INFERENCE_URL,
     key: process.env.GEMINI_API_KEY,
@@ -527,7 +527,7 @@ test('runs independent specialists in parallel to reduce MEGA response time', as
     });
     assert.equal(result.modelUsed, 'MEGA Lite 2.0');
     assert.equal(callCount, 3);
-    assert.equal(maxActive, 2, 'both independent specialists should overlap');
+    assert.equal(maxActive, 1, 'the temporary Gemini runtime should process one specialist request at a time');
   } finally {
     global.fetch = oldFetch;
     for (const [key,value] of Object.entries({
