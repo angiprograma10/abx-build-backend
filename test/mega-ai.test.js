@@ -441,7 +441,7 @@ test('sanitizes final quota and overload errors instead of surfacing provider te
         return true;
       }
     );
-    assert.equal(calls, 3);
+    assert.equal(calls, 5);
   } finally {
     global.fetch = oldFetch;
     for (const [key,value] of Object.entries({
