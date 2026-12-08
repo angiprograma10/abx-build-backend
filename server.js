@@ -3399,8 +3399,19 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
           return res.json(offline);
         }
       }
-      console.error('[MEGA_AI] request_failed', error.code,
-        Array.isArray(error.failures) ? JSON.stringify(error.failures).slice(0, 500) : '');
+      console.error('[MEGA_AI] request_failed', JSON.stringify({
+        diagnosticId: requestId,
+        code: error.code,
+        httpStatus: Number(error.httpStatus) || null,
+        failures: Array.isArray(error.failures)
+          ? error.failures.slice(0, 12).map(item => ({
+              model: cleanText(item?.model, 80),
+              status: Number(item?.status) || null,
+              dailyQuota: Boolean(item?.dailyQuota),
+              network: Boolean(item?.network)
+            }))
+          : []
+      }));
       const publicErrors = {
         MEGA_QUOTA_EXHAUSTED: 'MEGA está temporalmente ocupado. No se aplicaron cambios en Roblox Studio; inténtalo de nuevo más tarde.',
         MEGA_INFERENCE_UNAVAILABLE: 'MEGA está atendiendo muchas solicitudes. No se aplicaron cambios en Roblox Studio; vuelve a intentarlo en unos momentos.',
@@ -3416,6 +3427,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       return res.status(503).json({
         ok: false,
         code: 'MEGA_TEMPORARILY_UNAVAILABLE',
+        diagnosticId: requestId,
         error: safeMessage
       });
     }
@@ -3433,10 +3445,26 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       });
     }
 
-    console.error('Fallo del proveedor IA:', cleanText(error.message, 250));
-    return res.status(502).json({
+    const diagnosticId = requestId;
+    const providerError = {
+      diagnosticId,
+      provider: selectedProvider,
+      model,
+      name: cleanText(error?.name, 80),
+      code: cleanText(error?.code, 80),
+      causeName: cleanText(error?.cause?.name, 80),
+      causeCode: cleanText(error?.cause?.code, 80),
+      httpStatus: Number(error?.status || error?.httpStatus) || null,
+      message: cleanText(error?.message, 220)
+    };
+    console.error('[INFERENCE_UNCLASSIFIED_FAILURE]', JSON.stringify(providerError));
+    return res.status(selectedProvider === 'mega' ? 503 : 502).json({
       ok: false,
-      error: 'No se pudo conectar con ningún proveedor de IA. Inténtalo de nuevo.'
+      code: selectedProvider === 'mega' ? 'MEGA_INTERNAL_INFERENCE_ERROR' : 'PROVIDER_CONNECTION_FAILED',
+      diagnosticId,
+      error: selectedProvider === 'mega'
+        ? 'MEGA encontró un fallo interno al comunicarse con su motor de IA. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId
+        : 'El proveedor seleccionado no pudo completar la solicitud. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId
     });
   } finally {
     clearTimeout(timeout);
