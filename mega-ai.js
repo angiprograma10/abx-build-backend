@@ -1630,7 +1630,7 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
   const messages = [
     {
       role: 'system',
-      content: roleSystemPrompt(roleId, SYSTEM_INSTRUCTION + '\n\n' + UNIVERSAL_EXECUTION_STANDARD + tierInstruction +
+      content: roleSystemPrompt(roleId, UNIVERSAL_EXECUTION_STANDARD + '\n\n' + MEGA_PROFESSIONAL_BASELINE + tierInstruction +
         '\n\nMODO PROPUESTAS: todavía NO construyas ni generes acciones. Diseña tres direcciones visuales distintas y viables para Roblox Studio. No reveles deliberación privada; entrega solo decisiones resumidas.')
     },
     ...normalizeHistory(history),
