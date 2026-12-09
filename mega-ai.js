@@ -1250,9 +1250,10 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
               error.httpStatus = 503;
               throw error;
             }
-            // A 400 can be model-specific; skip this candidate and try the next one.
-            // Only transient failures should retry the same model.
-            if (!failure.retryable && response.status !== 400) break;
+            // Invalid-argument/not-found responses can apply to only one model.
+            // Skip that candidate; retry the same model only for transient failures.
+            const candidateSpecificFailure = response.status === 400 || response.status === 404;
+            if (!failure.retryable && !candidateSpecificFailure) break;
 
             const shouldRetrySameModel = failure.retryable &&
               retry < sameModelRetries && !failure.dailyQuota;
