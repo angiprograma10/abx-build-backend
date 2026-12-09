@@ -23,6 +23,43 @@ test('the public status exposes the exact provider key used by MEGA model option
 });
 
 
+test('MEGA v10.3.2 plugin hello registers the automatic Studio capture feature before web connect', async t => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const post = async (path, payload) => {
+    const response = await fetch(base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return { response, data: await response.json() };
+  };
+  const code = String(10000 + crypto.randomInt(0, 90000));
+  const registered = await post('/register', { code });
+  assert.equal(registered.response.status, 200);
+  const invalidVersion = await post('/plugin/hello', {
+    code, pluginVersion: '10.3', capabilities: [], features: ['STUDIO_SCREEN_CAPTURE']
+  });
+  assert.equal(invalidVersion.response.status, 400);
+  const hello = await post('/plugin/hello', {
+    code, pluginVersion: '10.3.2', capabilities: ['CREATE_PART'],
+    features: ['STUDIO_SCREEN_CAPTURE', 'ACTION_RESULT_MEMORY']
+  });
+  assert.equal(hello.response.status, 200);
+  assert.equal(hello.data.featuresReceived, 2);
+  const connected = await post('/connect', { code });
+  assert.equal(connected.data.plugin.version, '10.3.2');
+  assert.equal(connected.data.plugin.features.includes('STUDIO_SCREEN_CAPTURE'), true);
+  const capture = await post('/capture/request', {
+    code, clientId: 'mega-capture-handshake-client', requestId: 'mega_capture_handshake_01'
+  });
+  assert.equal(capture.response.status, 200);
+  assert.equal(capture.data.requested, true);
+});
+
+
 test('Studio capture relay requires the feature, verifies owner, and serves only the latest PNG temporarily', async t => {
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
