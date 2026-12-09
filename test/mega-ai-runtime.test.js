@@ -2,7 +2,35 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getBootstrapModelCandidates, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions } = require('../mega-ai');
+const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions } = require('../mega-ai');
+
+test('HF_TOKEN configures FLUX images only; MEGA text inference still requires Gemini or its own endpoint', () => {
+  const keys = [
+    'MEGA_INFERENCE_URL', 'MEGA_INFERENCE_MODE', 'MEGA_INFERENCE_PROTOCOL',
+    'MEGA_HF_ALLOW_PAID', 'MEGA_ALLOW_GEMINI_FALLBACK',
+    'GEMINI_API_KEY', 'HF_TOKEN', 'HUGGINGFACEHUB_API_TOKEN'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEGA_INFERENCE_MODE = 'gemini-bootstrap';
+    process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'true';
+    process.env.HF_TOKEN = 'temporary-test-hf-token';
+
+    assert.equal(getMegaStatus().configured, false,
+      'an image-generation token must not make text inference appear available');
+
+    process.env.GEMINI_API_KEY = 'temporary-test-gemini-key';
+    assert.equal(getMegaStatus().configured, true,
+      'a configured Gemini API key enables the free MEGA text runtime');
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
 
 test('MEGA bootstrap candidates stay inside the free Gemini allowlist', () => {
   const keys = ['MEGA_LITE_3_5_MODEL', 'MEGA_BOOTSTRAP_MODEL', 'MEGA_BOOTSTRAP_FALLBACK_MODELS', 'GEMINI_MODEL'];
@@ -237,6 +265,8 @@ test('generates the three MEGA visual proposals without an undefined system inst
     assert.equal(result.imageProvider, 'huggingface-zerogpu');
     assert.equal(result.designOptions[0].imageBase64, fakeImage);
     assert.ok(capturedRequest);
+    assert.equal(Object.hasOwn(capturedRequest.generationConfig, 'temperature'), false,
+      'Gemini 3.5+ requests must use model-managed sampling settings');
     assert.match(capturedRequest.systemInstruction.parts[0].text, /MEGA PROFESSIONAL QUALITY ENGINE|ESTÁNDAR PROFESIONAL OBLIGATORIO/);
   } finally {
     global.fetch = oldFetch;
