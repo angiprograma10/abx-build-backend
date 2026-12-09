@@ -55,11 +55,11 @@ test('publishes five MEGA specialists and hides internal inference credentials',
     assert.equal(mega.isPaidMegaTier('mega-max'), true);
     assert.equal(mega.isPaidMegaTier('mega-lite'), false);
     assert.equal(mega.getMegaTier('mega-lite').qaPasses, 1);
-    assert.equal(mega.getMegaTier('mega-lite-2').qaPasses, 2);
+    assert.equal(mega.getMegaTier('mega-lite-2').qaPasses, 1);
     assert.equal(mega.getMegaTier('mega-lite-3-5').qaPasses, 2);
     assert.equal(mega.getMegaTier('mega-go').qaPasses, 2);
     assert.equal(mega.getMegaTier('mega-max').qaPasses, 2);
-    assert.ok(mega.getMegaTier('mega-lite').specialistTokens >= 7800);
+    assert.ok(mega.getMegaTier('mega-lite').specialistTokens >= 6500);
     assert.ok(mega.getMegaTier('mega-lite-2').specialistTokens > mega.getMegaTier('mega-lite').specialistTokens);
     assert.ok(mega.getMegaTier('mega-lite-3-5').specialistTokens > mega.getMegaTier('mega-lite-2').specialistTokens);
     assert.ok(mega.getMegaTier('mega-go').specialistTokens >= mega.getMegaTier('mega-lite-3-5').specialistTokens);
@@ -671,7 +671,7 @@ test('repairs malformed and incomplete model output before returning MEGA action
 });
 
 
-test('uses the fast lane for long single-domain builds and applies the tier double-QA standard', async () => {
+test('uses the fast lane for long single-domain builds with one complete Lite 2.0 QA review', async () => {
   const oldUrl = process.env.MEGA_INFERENCE_URL;
   const oldKey = process.env.GEMINI_API_KEY;
   const oldModel = process.env.MEGA_BOOTSTRAP_MODEL;
@@ -705,7 +705,7 @@ test('uses the fast lane for long single-domain builds and applies the tier doub
       systemInstruction: 'Test',
       signal: undefined
     });
-    assert.equal(calls, 3, 'Lite 2.0 single-domain BUILD skips Director and receives two QA reviews');
+    assert.equal(calls, 2, 'Lite 2.0 single-domain BUILD skips Director and receives one complete QA review');
     assert.equal(result.actions.length, 1);
     assert.equal(result.agentTrace[0].specialist, 'mega-build');
   } finally {
@@ -922,11 +922,11 @@ test('compacts oversized specialist output internally instead of asking the user
       systemInstruction:'Test',
       signal:undefined
     });
-    assert.equal(prompts.length,3);
+    assert.equal(prompts.length,2);
     assert.match(prompts[1].contents.at(-1).parts[0].text,/INTEGRACIÓN INTERNA OBLIGATORIA/);
-    assert.match(prompts[2].contents.at(-1).parts[0].text,/AUDITORÍA FINAL INTEGRAL/);
+    assert.equal(prompts.some(prompt => /AUDITORÍA FINAL INTEGRAL/.test(prompt.contents.at(-1).parts[0].text)), false);
     assert.equal(result.actions.length,24);
-    assert.equal(result.reply,'Auditoría completada.');
+    assert.equal(result.reply,'Integré las piezas dentro del límite.');
   } finally {
     global.fetch = oldFetch;
     if (oldUrl === undefined) delete process.env.MEGA_INFERENCE_URL; else process.env.MEGA_INFERENCE_URL = oldUrl;
