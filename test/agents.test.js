@@ -151,5 +151,3 @@ test('all specialists receive a dedicated execution gate for their exact domain'
     assert.match(getAgentSystemInstructions(id), marker, id);
   }
 });
-
-});
