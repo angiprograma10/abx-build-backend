@@ -684,6 +684,10 @@ test('uses the fast lane for long single-domain builds with one complete Lite 2.
     calls++;
     const body = JSON.parse(options.body);
     if (calls === 1) assert.match(body.contents.at(-1).parts[0].text, /TAREA ASIGNADA A MEGA-BUILD/i);
+    if (calls === 1) {
+      assert.ok(body.contents.at(-1).parts.some(part => part.inline_data?.mime_type === 'image/png'));
+      assert.match(body.systemInstruction.parts[0].text, /EVIDENCIA VISUAL/);
+    }
     if (calls === 2) assert.match(body.contents.at(-1).parts[0].text, /AUDITORÍA FINAL INTEGRAL/i);
     return {
       ok: true,
@@ -703,7 +707,8 @@ test('uses the fast lane for long single-domain builds with one complete Lite 2.
       history: [],
       buildMode: 'standard',
       systemInstruction: 'Test',
-      signal: undefined
+      signal: undefined,
+      visualImageBase64: 'A'.repeat(1200)
     });
     assert.equal(calls, 2, 'Lite 2.0 single-domain BUILD skips Director and receives one complete QA review');
     assert.equal(result.actions.length, 1);
