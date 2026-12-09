@@ -59,7 +59,7 @@ test('passes verified STUDS, color, queue and action-memory features to MEGA age
 test('reports opt-in Studio capture and a bounded structural project snapshot without source content', () => {
   const context = buildPluginCapabilityContext({
     version: '11.0.0',
-    capabilities: ['CREATE_PART', 'INSPECT_PROJECT'],
+    capabilities: ['CREATE_PART', 'INSPECT_PROJECT', 'IMPORT_TOOLBOX_ASSET'],
     features: ['STUDIO_SCREEN_CAPTURE', 'PROJECT_CONTEXT_SNAPSHOT'],
     projectSnapshot: {
       capturedAt: '2026-12-08T21:00:00.000Z',
@@ -71,6 +71,8 @@ test('reports opt-in Studio capture and a bounded structural project snapshot wi
   assert.match(context, /captura PNG del viewport/i);
   assert.ok(context.includes('No contiene Script.Source'));
   assert.match(context, /instantánea limitada/i);
+  assert.match(context, /IMPORT_TOOLBOX_ASSET está disponible/i);
+  assert.match(context, /No hay búsqueda automática de Toolbox/i);
   assert.match(context, /Arena/);
   assert.match(context, /no incluye código fuente/i);
   assert.match(context, /desactualizada/i);
