@@ -37,7 +37,7 @@ test('all MEGA levels inherit one professional baseline before tier-specific upg
   const lite2 = mega.getMegaTier('mega-lite-2');
   const lite35 = mega.getMegaTier('mega-lite-3-5');
   assert.match(lite.instruction, /calidad profesional/i);
-  assert.ok(lite2.instruction.includes('dos revisiones independientes'));
+  assert.ok(lite2.instruction.includes('UNA revisión consolidada con dos pasadas lógicas'));
   assert.match(lite35.instruction, /arquitecto y equipo/i);
   assert.ok(lite2.specialistTokens > lite.specialistTokens);
   assert.ok(lite35.specialistTokens > lite2.specialistTokens);
