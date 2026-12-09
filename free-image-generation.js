@@ -4,7 +4,7 @@ const crypto = require('crypto');
 
 const DEFAULT_SPACE_URL = 'https://black-forest-labs-flux-1-schnell.hf.space';
 const SPACE_MODEL_ID = 'black-forest-labs/FLUX.1-schnell';
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 1_800_000; // Keeps one selected reference under the backend's 3 MB JSON limit.
 const MAX_PROMPT_LENGTH = 7000;
 
 function getHuggingFaceToken() {
@@ -104,9 +104,11 @@ async function waitForCompletion(spaceUrl, token, sessionHash, signal) {
         if (!payload) continue;
 
         const messageType = payload.msg || payload.type || '';
-        const output = payload.output && payload.output.data
-          ? payload.output.data
-          : payload.data;
+        const output = Array.isArray(payload)
+          ? payload
+          : payload.output && payload.output.data
+            ? payload.output.data
+            : payload.data;
 
         if (eventType === 'error' || messageType === 'unexpected_error' || messageType === 'process_error') {
           const error = new Error('El Space gratuito de FLUX devolvió un error al generar la imagen.');
