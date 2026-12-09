@@ -3,7 +3,7 @@
 const { getRelevantExamples } = require('./mega-examples');
 const { getAgentSystemInstructions, listAgents } = require('./agents');
 const { getRotatedHalfExtents, inspectPartGeometry } = require('./quality-engine');
-const { generateNanoBananaImage, isNanoBananaEnabled } = require('./nano-banana');
+const { generateFreeImage } = require('./free-image-generation');
 
 const MEGA_ROLES = Object.freeze({
   'mega-chat': {
@@ -1112,7 +1112,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
             parts: [{ text: item.content }]
           }));
         const safeVisualImage = typeof visualImageBase64 === 'string' &&
-          visualImageBase64.length >= 1000 && visualImageBase64.length <= 900000 &&
+          visualImageBase64.length >= 1000 && visualImageBase64.length <= 2800000 &&
           /^[A-Za-z0-9+/]+={0,2}$/.test(visualImageBase64)
           ? visualImageBase64 : '';
         if (safeVisualImage) {
@@ -1124,7 +1124,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
           }
         }
         const visualEvidenceInstruction = safeVisualImage
-          ? '\n\nEVIDENCIA VISUAL: se adjunta una imagen visual proporcionada por el usuario: puede ser una propuesta de Nano Banana seleccionada como referencia de construcción o una captura reciente de Roblox Studio. Si el mensaje incluye una propuesta seleccionada, trátala como objetivo visual prioritario y reproduce su composición, silueta, proporciones, distribución, colores, materiales e iluminación con la máxima fidelidad que permitan las acciones del plugin. Si es una captura de Studio, úsala como evidencia del estado visible actual; no deduzcas scripts, propiedades internas ni funcionamiento a partir de píxeles.'
+          ? '\n\nEVIDENCIA VISUAL: se adjunta una imagen visual proporcionada por el usuario: puede ser una propuesta de FLUX seleccionada como referencia de construcción o una captura reciente de Roblox Studio. Si el mensaje incluye una propuesta seleccionada, trátala como objetivo visual prioritario y reproduce su composición, silueta, proporciones, distribución, colores, materiales e iluminación con la máxima fidelidad que permitan las acciones del plugin. Si es una captura de Studio, úsala como evidencia del estado visible actual; no deduzcas scripts, propiedades internas ni funcionamiento a partir de píxeles.'
           : '';
 
         // Prefer the model that already succeeded in this specialist call.
@@ -1802,41 +1802,35 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     error.code = 'MEGA_DESIGN_OPTIONS_INVALID';
     throw error;
   }
-  if (!isNanoBananaEnabled()) {
-    const error = new Error('La generación de imágenes Nano Banana está desactivada para evitar cargos no autorizados. Requiere habilitación explícita del servicio de imágenes.');
-    error.code = 'MEGA_NANO_BANANA_DISABLED';
-    error.httpStatus = 503;
-    throw error;
-  }
-  // Generate sequentially to avoid a burst of image-model requests and keep
-  // provider quotas/cost predictable. Each proposal receives its own real image.
+  // Three sequential image requests use only the free Hugging Face ZeroGPU
+  // quota. There is deliberately no paid-provider fallback.
   for (let index = 0; index < safeOptions.length; index += 1) {
     const option = safeOptions[index];
-    const image = await generateNanoBananaImage({
-      apiKey: process.env.GEMINI_API_KEY,
+    const image = await generateFreeImage({
       signal,
       prompt: [
-        'Create a polished, production-quality visual concept image for a Roblox Studio build.',
-        'Show the complete requested subject clearly, in a readable three-quarter view when it is a 3D object or environment; use a clean product-design presentation.',
-        'This is a build reference, not a poster, logo, collage, diagram, or screenshot.',
-        'Preserve the requested subject and all specified constraints. Do not add unrelated objects or gameplay features.',
+        'A high-quality, clean visual concept reference for a Roblox Studio build.',
+        'Show the complete subject clearly, preferably in a three-quarter view for 3D objects and environments. Use a simple neutral presentation background.',
+        'This is a precise build reference, not a poster, logo, collage, diagram, screenshot, or UI mockup unless the requested subject itself is a user interface.',
+        'Preserve the exact requested subject and constraints. Do not add unrelated objects, characters, decorations, signs, text, or gameplay features.',
         'Original request: ' + String(message || '').slice(0, 2200),
         'Selected concept: ' + option.title + '. Style: ' + option.style + '. Description: ' + option.description,
         'Exact palette: ' + option.palette.join(', '),
-        'Make geometry, proportions, silhouette, material separation, colors and composition easy to inspect and reproduce with Roblox parts and UI elements.',
-        'No text, watermark-like lettering, labels, or interface chrome.'
+        'Make the silhouette, proportions, major shapes, material separation, colors and composition easy to inspect and reproduce using Roblox Parts and UI instances.',
+        'No text, lettering, watermark, labels, or interface chrome.'
       ].join('\n\n')
     });
     option.imageBase64 = image.imageBase64;
     option.imageMimeType = image.mimeType;
     option.imageModel = image.model;
+    option.imageProvider = image.provider;
   }
   return {
     reply: typeof generated.parsed.reply === 'string' ? generated.parsed.reply.slice(0, 500) : 'Selecciona una dirección visual para continuar.',
     designOptions: safeOptions,
     model: generated.model,
     provider: generated.provider || 'unknown',
-    imageProvider: 'google-nano-banana'
+    imageProvider: 'huggingface-zerogpu'
   };
 }
 
