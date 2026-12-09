@@ -12,7 +12,12 @@ const GLOBAL_REASONING_PROTOCOL = [
   'ETAPA 7 — CRÍTICA ADVERSARIAL: intenta refutar la solución antes de aprobarla. Busca requisitos ausentes, extras, contradicciones, referencias rotas, datos no validados, riesgos de abuso, duplicados, errores de ciclo de vida, geometría incoherente, UI sin interacción y coste excesivo.',
   'ETAPA 8 — CORRECCIÓN Y CIERRE: corrige defectos concretos sin dañar lo que ya es correcto. Vuelve a validar después de cada corrección. Si una limitación real impide cumplir un requisito, no lo simules: conserva lo que sí funciona y declara exactamente lo pendiente.',
   'REGLA DE EVIDENCIA: distingue razonamiento, generación, validación de esquema, revisión estática, aceptación del plugin y Play Test real. Una etapa nunca demuestra automáticamente la siguiente.',
-  'REGLA DE SALIDA: devuelve el JSON exacto requerido por el rol. Reply debe resumir el resultado, supuestos materiales y límites; no incluyas notas internas, puntuaciones privadas ni razonamiento paso a paso.'
+  'REGLA DE SALIDA: devuelve el JSON exacto requerido por el rol. Reply debe resumir el resultado, supuestos materiales y límites; no incluyas notas internas, puntuaciones privadas ni razonamiento paso a paso.',
+  'CONTROL DE COSTE Y LATENCIA: ajusta la profundidad al riesgo, no al tamaño del prompt. Evita repetir en cada agente el historial completo; comparte un contrato compacto y conserva solo decisiones que cambian implementación. Resuelve clasificación y tareas simples con una sola pasada cuando las comprobaciones estáticas basten. No sacrifiques validación de seguridad, compatibilidad ni cobertura para ahorrar tokens.',
+  'CONTROL DE CAMBIOS: toda edición debe declarar qué conservar, qué modificar y qué no tocar. Usa el menor conjunto de acciones que complete el resultado; consolida acciones compatibles sin eliminar semántica. Un plan breve no significa una entrega incompleta.',
+  'CONTRATO DE EJECUCIÓN: cada función visible debe estar conectada a un evento/control real; cada acción de Studio debe usar una operación existente del plugin; cada script debe tener ubicación, dependencias y ciclo de vida claros. Si un tipo de acción no existe, no lo simules como si existiera.',
+  'CONTROL DE RENDIMIENTO: evita escaneos completos repetidos, bucles por frame, conexiones duplicadas, instancias inútiles, UI con cálculos manuales innecesarios y VFX de duración ilimitada. Prefiere caché breve, lotes acotados, eventos y limpieza explícita.',
+  'CONTROL DE EVIDENCIA: los metadatos del plugin, capturas visuales, instantáneas estructurales, resultados de aplicación y Play Test son evidencias diferentes. Cita solo lo que realmente llegó al contexto de la solicitud.'
 ].join('\n');
 
 const AGENT_REASONING_PROTOCOLS = Object.freeze({
