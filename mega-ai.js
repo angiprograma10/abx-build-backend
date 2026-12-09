@@ -3,6 +3,7 @@
 const { getRelevantExamples } = require('./mega-examples');
 const { getAgentSystemInstructions, listAgents } = require('./agents');
 const { getRotatedHalfExtents, inspectPartGeometry } = require('./quality-engine');
+const { generateNanoBananaImage, isNanoBananaEnabled } = require('./nano-banana');
 
 const MEGA_ROLES = Object.freeze({
   'mega-chat': {
@@ -1801,11 +1802,41 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     error.code = 'MEGA_DESIGN_OPTIONS_INVALID';
     throw error;
   }
+  if (!isNanoBananaEnabled()) {
+    const error = new Error('La generación de imágenes Nano Banana está desactivada para evitar cargos no autorizados. Requiere habilitación explícita del servicio de imágenes.');
+    error.code = 'MEGA_NANO_BANANA_DISABLED';
+    error.httpStatus = 503;
+    throw error;
+  }
+  // Generate sequentially to avoid a burst of image-model requests and keep
+  // provider quotas/cost predictable. Each proposal receives its own real image.
+  for (let index = 0; index < safeOptions.length; index += 1) {
+    const option = safeOptions[index];
+    const image = await generateNanoBananaImage({
+      apiKey: process.env.GEMINI_API_KEY,
+      signal,
+      prompt: [
+        'Create a polished, production-quality visual concept image for a Roblox Studio build.',
+        'Show the complete requested subject clearly, in a readable three-quarter view when it is a 3D object or environment; use a clean product-design presentation.',
+        'This is a build reference, not a poster, logo, collage, diagram, or screenshot.',
+        'Preserve the requested subject and all specified constraints. Do not add unrelated objects or gameplay features.',
+        'Original request: ' + String(message || '').slice(0, 2200),
+        'Selected concept: ' + option.title + '. Style: ' + option.style + '. Description: ' + option.description,
+        'Exact palette: ' + option.palette.join(', '),
+        'Make geometry, proportions, silhouette, material separation, colors and composition easy to inspect and reproduce with Roblox parts and UI elements.',
+        'No text, watermark-like lettering, labels, or interface chrome.'
+      ].join('\n\n')
+    });
+    option.imageBase64 = image.imageBase64;
+    option.imageMimeType = image.mimeType;
+    option.imageModel = image.model;
+  }
   return {
     reply: typeof generated.parsed.reply === 'string' ? generated.parsed.reply.slice(0, 500) : 'Selecciona una dirección visual para continuar.',
     designOptions: safeOptions,
     model: generated.model,
-    provider: generated.provider || 'unknown'
+    provider: generated.provider || 'unknown',
+    imageProvider: 'google-nano-banana'
   };
 }
 
