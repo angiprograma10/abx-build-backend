@@ -5,7 +5,8 @@ const TOOLBOX_CAPABILITY_NAMES = new Set([
   'TOOLBOX_SEARCH',
   'TOOLBOX_INSERT',
   'ASSET_SEARCH',
-  'ASSET_INSERT'
+  'ASSET_INSERT',
+  'IMPORT_TOOLBOX_ASSET'
 ]);
 
 const SNAPSHOT_COUNT_KEYS = new Set([
@@ -71,6 +72,7 @@ function buildPluginCapabilityContext(plugin = {}) {
     'Capacidades reportadas: ' + (capabilities.length ? capabilities.join(', ') : 'ninguna'),
     'Funciones del plugin reportadas: ' + (features.length ? features.join(', ') : 'ninguna')
   ];
+  if (capabilities.includes('IMPORT_TOOLBOX_ASSET')) lines.push('IMPORT_TOOLBOX_ASSET está disponible para importar modelos por ID numérico explícito. Solo acepta IDs presentes en la petición del usuario o en resultados reales de sesión; la importación deshabilita Scripts/LocalScripts y requiere inspección manual de los módulos. No hay búsqueda automática de Toolbox.');
   if (toolboxCapabilities.length) {
     lines.push('El plugin declara capacidades relacionadas con Toolbox/assets: ' + toolboxCapabilities.join(', ') + '. Son metadatos reportados, no una prueba de ejecución.');
     lines.push('Usa resultados de assets solo si aparecen en el contexto real de esta conversación/sesión. No inventes IDs ni afirmes que buscaste o insertaste assets sin un resultado registrado.');
