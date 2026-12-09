@@ -4,6 +4,25 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities, validPluginFeatures, resolveTrustProxyHops } = require('../server');
 
+test('IMPORT_TOOLBOX_ASSET accepts only a real numeric ID and a valid project parent', () => {
+  const action = validateAction({
+    type: 'IMPORT_TOOLBOX_ASSET',
+    assetId: '123456789',
+    parent: 'Workspace',
+    name: 'TreeModel',
+    maxInstances: 900
+  });
+  assert.ok(action);
+  assert.equal(action.assetId, '123456789');
+  assert.equal(action.parent, 'Workspace');
+  assert.equal(action.name, 'TreeModel');
+  assert.equal(action.maxInstances, 900);
+  assert.equal(validateAction({ type: 'IMPORT_TOOLBOX_ASSET', assetId: 'not-an-id' }), null);
+  assert.equal(validateAction({ type: 'IMPORT_TOOLBOX_ASSET', assetId: '123456789', parent: 'Workspace..Part' }), null);
+  assert.equal(validateAction({ type: 'IMPORT_TOOLBOX_ASSET', assetId: '1e8' }), null);
+  assert.equal(validateAction({ type: 'IMPORT_TOOLBOX_ASSET', assetId: '0' }), null);
+});
+
 test('normalizes BrickColor names without changing their intended palette', () => {
   assert.equal(normalizeBrickColor('Dark Stone Grey'), 'dark stone grey');
   assert.equal(normalizeBrickColor('dark_stone_grey'), 'dark stone grey');
