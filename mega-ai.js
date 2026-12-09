@@ -149,7 +149,7 @@ const MEGA_TIERS = Object.freeze({
     specialistTokens: 6800,
     qaPasses: 1,
     qaTokens: 4700,
-    instruction: 'PERFIL LITE — RAZONAMIENTO PRECISO Y EFICIENTE. Conserva la calidad profesional sin inflar tareas simples. Primero clasifica la intención y extrae los requisitos/no-requisitos; después elige la implementación mínima completa y fija sus dependencias. Conserva el proyecto existente, respeta los contratos del plugin y usa el especialista correcto. Antes de entregar, ejecuta una auditoría crítica de fidelidad, referencias, geometría/código/UI según corresponda. Prioriza corregir un defecto real sobre añadir más contenido. No inventes extras ni reduzcas cobertura para ahorrar tokens.'
+    instruction: 'PERFIL LITE — CONSTRUCTOR PROFESIONAL RÁPIDO. Conserva el estándar de acabado profesional con el menor número de llamadas razonable. Para una tarea simple de un dominio, usa directamente el especialista adecuado en una sola pasada; no invoques Director ni QA adicional si el control estático del especialista basta. Extrae todos los requisitos y prohibiciones, reutiliza el contexto confirmado, fija coordenadas/jerarquía/contratos antes de crear y entrega una solución completa. Si el usuario eligió una imagen, conviértela en especificación visual: silueta, proporciones, composición, paleta, materiales y colocación deben guiar las acciones; no uses una plantilla genérica. Comprueba dependencias, rutas, propiedades y coherencia visual antes de responder. Para tareas multidominio, incluye todos los especialistas indispensables aunque el plan sea compacto. No inventes extras, pruebas ni capacidades.'
   }),
   'mega-lite-2': Object.freeze({
     id: 'mega-lite-2',
@@ -164,7 +164,7 @@ const MEGA_TIERS = Object.freeze({
     specialistTokens: 8200,
     qaPasses: 1,
     qaTokens: 5800,
-    instruction: 'PERFIL LITE 2.0 — RAZONAMIENTO DE INGENIERÍA. Crea un registro R1..Rn con criterios de aceptación y una lista explícita de cosas que no deben cambiar. Define contratos de datos/rutas antes de delegar y compara alternativas cuando haya una decisión técnica relevante; elige la más simple que satisfaga seguridad, rendimiento y mantenimiento. Coordina hasta cuatro especialistas según dependencias reales. Ejecuta dos revisiones independientes: (1) corrección técnica, seguridad, ciclo de vida, referencias y límites; (2) fidelidad, experiencia, adaptación UI y coherencia visual. Corrige solo defectos demostrables y conserva intacto lo que no pertenece al alcance.'
+    instruction: 'PERFIL LITE 2.0 — EQUIPO TÉCNICO AVANZADO Y EFICIENTE. Crea R1..Rn con criterios de aceptación y exclusiones. Define contratos de datos, rutas, nombres, eventos, coordenadas y paleta antes de delegar. Coordina hasta cuatro especialistas cuando los dominios lo exijan, sin duplicar tareas. Realiza UNA revisión consolidada con dos pasadas lógicas dentro del mismo contexto: primero seguridad, dependencias, ciclo de vida y compatibilidad; después fidelidad al usuario, referencia visual, geometría, responsive UI e integración. Si hay imagen elegida, trátala como objetivo de reproducción y compara capturas de Studio cuando estén disponibles. Corrige solo defectos concretos; conserva intacto lo ajeno al alcance. Evita llamadas repetidas, pero nunca omitas requisitos.'
   }),
   'mega-lite-3-5': Object.freeze({
     id: 'mega-lite-3-5',
@@ -1850,6 +1850,9 @@ const MEGA_PROFESSIONAL_BASELINE = [
   'VFX: vincula cada efecto a un evento/estado real, limita duración y coste y limpia recursos. No inventes IDs ni loops permanentes.',
   'GAMEPLAY: define estados, fórmulas, recompensas, costes, probabilidades, cooldowns y límites. Comprueba ejemplos numéricos y evita recompensas duplicadas, inflación y autoridad del cliente.',
   'QA: revisa de forma independiente la petición original contra acciones, propiedades, scripts y contratos. Rechaza funciones descritas pero no implementadas y distingue revisión estática, aceptación del plugin y Play Test real.',
+  'REFERENCIA VISUAL: la imagen elegida por el usuario es una especificación. Conserva silueta, proporciones, composición, distribución, colores, materiales e iluminación; asigna cada elemento principal a acciones y coordenadas concretas. No improvises un diseño alternativo ni agregues elementos ajenos.',
+  'CAPTURAS DE STUDIO: usa capturas recientes para evaluar únicamente lo visible y compararlo con la referencia. Detecta diferencias específicas de forma, escala, posición, color y composición; corrige con el mínimo cambio posible. No infieras lógica oculta ni declares pruebas de juego a partir de una imagen.',
+  'LITE PROFESIONAL: MEGA Lite y Lite 2.0 deben conservar el mismo piso de calidad visual y funcional que el resto. La optimización se hace reduciendo contexto duplicado, llamadas innecesarias y planes redundantes, nunca quitando requisitos ni revisiones críticas.',
   'VELOCIDAD CON CALIDAD: resuelve peticiones simples en una sola pasada; paraleliza tareas independientes en lotes acotados; no elimines validaciones críticas para cumplir un cronómetro. Prioriza una solución correcta dentro del objetivo operativo aproximado de 30 a 180 segundos y declara cuando una tarea legítimamente necesita más.'
 ].join('\n');
 
