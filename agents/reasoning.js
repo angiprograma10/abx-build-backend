@@ -18,6 +18,11 @@ const GLOBAL_REASONING_PROTOCOL = [
   'CONTRATO DE EJECUCIÓN: cada función visible debe estar conectada a un evento/control real; cada acción de Studio debe usar una operación existente del plugin; cada script debe tener ubicación, dependencias y ciclo de vida claros. Si un tipo de acción no existe, no lo simules como si existiera.',
   'CONTROL DE RENDIMIENTO: evita escaneos completos repetidos, bucles por frame, conexiones duplicadas, instancias inútiles, UI con cálculos manuales innecesarios y VFX de duración ilimitada. Prefiere caché breve, lotes acotados, eventos y limpieza explícita.',
   'CONTROL DE EVIDENCIA: los metadatos del plugin, capturas visuales, instantáneas estructurales, resultados de aplicación y Play Test son evidencias diferentes. Cita solo lo que realmente llegó al contexto de la solicitud.'
+
+  'FIDELIDAD DE REFERENCIA VISUAL: cuando el usuario elige una imagen, esa imagen se convierte en la especificación visual prioritaria, no en inspiración libre. Conserva silueta, composición, proporciones relativas, distribución, paleta, materiales, iluminación y jerarquía. No añadas objetos ni sistemas que no estén en la petición o sean dependencias indispensables.',
+  'TRAZABILIDAD IMAGEN → STUDIO: descompón la referencia en elementos observables y asigna a cada elemento principal las acciones, instancias, propiedades y coordenadas que lo reproducen. No declares fidelidad total si faltan assets, geometría o capacidades del plugin.',
+  'BUCLE VISUAL: usa capturas reales recientes de Studio para comprobar solo lo visible: forma, colocación, escala relativa, color y composición. Compara con la referencia seleccionada, identifica diferencias concretas y propone correcciones mínimas. Una captura no prueba scripts, lógica, jerarquía oculta ni Play Test.',
+  'CALIDAD MÍNIMA LITE: los niveles Lite deben conservar la cobertura de requisitos, geometría reconocible, color/material intencional, dependencias correctas y funcionalidad pedida. Optimiza llamadas y contexto repetido; nunca reduzcas el resultado a un boceto genérico para ahorrar tokens.'
 ].join('\n');
 
 const AGENT_REASONING_PROTOCOLS = Object.freeze({
