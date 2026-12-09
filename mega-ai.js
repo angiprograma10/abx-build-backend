@@ -1169,8 +1169,8 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
                     systemInstruction: { parts: [{ text: systemText + visualEvidenceInstruction }] },
                     contents,
                     generationConfig: {
+                      // Gemini 3.6+ and later use model-managed sampling.
                       responseMimeType: 'application/json',
-                      temperature: attempt === 0 ? temperature : 0.05,
                       maxOutputTokens: Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75)))
                     }
                   })
@@ -1207,7 +1207,13 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
 
             const failure = classifyBootstrapFailure(response.status, payload);
             lastFailure = failure;
-            failures.push({ model: candidateModel, status: response.status, dailyQuota: failure.dailyQuota });
+            failures.push({
+              model: candidateModel,
+              status: response.status,
+              apiStatus: String(payload?.error?.status || payload?.error?.code || '').slice(0, 80),
+              dailyQuota: failure.dailyQuota,
+              rateLimited: failure.rateLimited
+            });
 
             // Avoid hammering models that exhausted their daily quota or are
             // temporarily overloaded; their quotas/capacity are model-specific.
@@ -1238,16 +1244,14 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
 
             // Do not retry a hard daily quota/billing exhaustion; a different model
             // may still have separate available capacity, so continue failover.
-            if (!failure.retryable || response.status === 401 || response.status === 403 ||
-                response.status === 402 || response.status === 400) {
-              if (response.status === 401 || response.status === 403 || response.status === 402 || response.status === 400) {
-                const error = new Error('El servicio de MEGA no pudo autorizar esta solicitud.');
-                error.code = 'MEGA_INFERENCE_CONFIGURATION';
-                error.httpStatus = 503;
-                throw error;
-              }
-              break;
+            if (response.status === 401 || response.status === 403 || response.status === 402) {
+              const error = new Error('El servicio de MEGA no pudo autorizar esta solicitud.');
+              error.code = 'MEGA_INFERENCE_CONFIGURATION';
+              error.httpStatus = 503;
+              throw error;
             }
+            // A 400 can be model-specific; try the next approved Gemini model.
+            if (!failure.retryable) break;
 
             const shouldRetrySameModel = retry < sameModelRetries &&
               !failure.dailyQuota;
@@ -1263,6 +1267,18 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
           failures.every(item => item.dailyQuota);
         const allUnavailable = failures.length > 0 &&
           failures.every(item => item.status === 503 || item.status === 502 || item.status === 504 || item.network);
+        console.warn('[MEGA_BOOTSTRAP] candidate_pool_exhausted', JSON.stringify({
+          tier: tierId || 'default',
+          failures: failures.map(item => ({
+            model: item.model,
+            status: item.status,
+            apiStatus: item.apiStatus || '',
+            dailyQuota: Boolean(item.dailyQuota),
+            rateLimited: Boolean(item.rateLimited),
+            network: Boolean(item.network),
+            cooldown: Boolean(item.cooldown)
+          }))
+        }));
         const error = new Error(allQuotaLimited
           ? 'MEGA alcanzó temporalmente el límite de uso disponible.'
           : allUnavailable
