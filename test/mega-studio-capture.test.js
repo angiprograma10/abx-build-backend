@@ -5,6 +5,24 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { app } = require('../server');
 
+test('the public status exposes the exact provider key used by MEGA model options', async t => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/');
+  const status = await response.json();
+  assert.equal(response.ok, true);
+  assert.equal(typeof status.providers?.mega, 'boolean');
+  assert.equal(status.providers.mega, status.aiConfigured);
+  assert.equal(status.textInference?.available, status.providers.mega);
+  if (!status.providers.mega) {
+    assert.equal(status.textInference.reasonCode, 'TEXT_INFERENCE_NOT_CONFIGURED');
+    assert.match(status.textInference.requiredConfiguration, /GEMINI_API_KEY/);
+  }
+});
+
+
 test('Studio capture relay requires the feature, verifies owner, and serves only the latest PNG temporarily', async t => {
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
