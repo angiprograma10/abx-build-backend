@@ -116,5 +116,3 @@ test('bounds project snapshot node count and rejects malformed snapshots', () =>
   });
   assert.ok(snapshot.services[0].roots.length <= 18);
 });
-
-});
