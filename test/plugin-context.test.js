@@ -59,7 +59,7 @@ test('reports opt-in Studio capture and a bounded structural project snapshot wi
   const context = buildPluginCapabilityContext({
     version: '11.0.0',
     capabilities: ['CREATE_PART', 'INSPECT_PROJECT'],
-    features: ['STUDIO_SCREEN_CAPTURE'],
+    features: ['STUDIO_SCREEN_CAPTURE', 'PROJECT_CONTEXT_SNAPSHOT'],
     projectSnapshot: {
       capturedAt: '2026-12-08T21:00:00.000Z',
       counts: { parts: 24, models: 3, scripts: 4 },
@@ -68,6 +68,7 @@ test('reports opt-in Studio capture and a bounded structural project snapshot wi
     }
   });
   assert.match(context, /captura PNG del viewport/i);
+  assert.match(context, /no contiene Script\\.Source/i);
   assert.match(context, /instantánea limitada/i);
   assert.match(context, /Arena/);
   assert.match(context, /no incluye código fuente/i);
