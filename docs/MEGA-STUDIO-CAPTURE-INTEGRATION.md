@@ -42,6 +42,16 @@ Referencias:
 - https://create.roblox.com/docs/reference/engine/classes/EncodingService
 - https://create.roblox.com/docs/cloud-services/http-service
 
+## Nano Banana: configuración y costo
+
+Las tres propuestas con imágenes reales usan la API oficial de Gemini Nano Banana 2 Lite (gemini-3.1-flash-lite-image). La generación está desactivada por defecto para evitar cargos accidentales. El nivel gratuito de la API no está disponible para este modelo de imagen; Google publica un precio estándar aproximado de USD $0.0336 por imagen 1K. Tres propuestas cuestan aproximadamente USD $0.1008 por solicitud, más el costo de entrada de texto y cualquier cambio futuro de tarifa.
+
+No habilites MEGA_NANO_BANANA_ENABLED=true ni actives facturación sin que un adulto responsable revise y autorice primero el costo. Si se autoriza, configura en Render:
+- MEGA_NANO_BANANA_ENABLED=true
+- MEGA_NANO_BANANA_MODEL=gemini-3.1-flash-lite-image
+
+La clave GEMINI_API_KEY existente se reutiliza en el servidor; nunca se envía al navegador ni al plugin. El endpoint /inference/status indica si Nano Banana está habilitado y configurado sin revelar secretos.
+
 ## Qué verá el usuario
 
 Cuando la web detecte la feature anunciada:
