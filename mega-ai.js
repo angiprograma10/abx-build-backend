@@ -1519,14 +1519,14 @@ function getConfiguredQaPasses({ fastSpecialist, newGameCreation, integratedProg
   // Lite 2.0 keeps one complete adversarial review; the former second pass
   // repeated the same contract checks and added latency/quota pressure.
   if (fastSpecialist || newGameCreation || integratedProgression) {
-    return tier ? Math.min(1, tier.qaPasses) : (
+    return tier ? Math.min(2, tier.qaPasses) : (
       newGameCreation || integratedProgression ||
       (fastSpecialist && ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist))
         ? 1
         : 0
     );
   }
-  return tier ? Math.min(1, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
+  return tier ? Math.min(2, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
 }
 
 function analyzeActionGeometry(actions, message) {
