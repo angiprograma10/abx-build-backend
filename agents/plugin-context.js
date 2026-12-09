@@ -8,6 +8,54 @@ const TOOLBOX_CAPABILITY_NAMES = new Set([
   'ASSET_INSERT'
 ]);
 
+const SNAPSHOT_COUNT_KEYS = new Set([
+  'instances', 'parts', 'models', 'scripts', 'enabledScripts',
+  'localScripts', 'moduleScripts', 'guiObjects', 'remotes', 'sounds',
+  'unanchoredParts'
+]);
+
+function sanitizeProjectSnapshot(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  let remaining = 180;
+  function cleanNode(node, depth) {
+    if (!node || typeof node !== 'object' || Array.isArray(node) || remaining <= 0 || depth > 3) return null;
+    remaining--;
+    const clean = {
+      name: typeof node.name === 'string' ? node.name.slice(0, 80) : '',
+      className: typeof node.className === 'string' ? node.className.slice(0, 60) : '',
+      childCount: Number.isFinite(Number(node.childCount)) ? Math.max(0, Math.min(50000, Math.floor(Number(node.childCount)))) : 0
+    };
+    if (typeof node.path === 'string') clean.path = node.path.slice(0, 240);
+    if (depth < 3 && Array.isArray(node.children)) {
+      clean.children = node.children.slice(0, 18).map(child => cleanNode(child, depth + 1)).filter(Boolean);
+    }
+    return clean.name && clean.className ? clean : null;
+  }
+
+  const counts = {};
+  if (input.counts && typeof input.counts === 'object' && !Array.isArray(input.counts)) {
+    for (const [key, value] of Object.entries(input.counts)) {
+      if (SNAPSHOT_COUNT_KEYS.has(key) && Number.isFinite(Number(value))) {
+        counts[key] = Math.max(0, Math.min(1000000, Math.floor(Number(value))));
+      }
+    }
+  }
+  const services = Array.isArray(input.services) ? input.services.slice(0, 12).map(item => {
+    if (!item || typeof item !== 'object' || typeof item.service !== 'string') return null;
+    return {
+      service: item.service.slice(0, 50),
+      children: Number.isFinite(Number(item.children)) ? Math.max(0, Math.min(100000, Math.floor(Number(item.children)))) : 0,
+      roots: Array.isArray(item.roots) ? item.roots.slice(0, 18).map(node => cleanNode(node, 0)).filter(Boolean) : []
+    };
+  }).filter(Boolean) : [];
+  return {
+    capturedAt: typeof input.capturedAt === 'string' ? input.capturedAt.slice(0, 40) : '',
+    counts,
+    services,
+    truncated: input.truncated === true || remaining <= 0
+  };
+}
+
 function buildPluginCapabilityContext(plugin = {}) {
   const version = typeof plugin.version === 'string' ? plugin.version.trim() : '';
   const capabilities = Array.isArray(plugin.capabilities)
@@ -55,4 +103,4 @@ function buildPluginCapabilityContext(plugin = {}) {
   return lines.join('\n');
 }
 
-module.exports = { buildPluginCapabilityContext, TOOLBOX_CAPABILITY_NAMES };
+module.exports = { buildPluginCapabilityContext, sanitizeProjectSnapshot, TOOLBOX_CAPABILITY_NAMES };
