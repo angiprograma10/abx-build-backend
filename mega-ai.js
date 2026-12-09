@@ -1250,11 +1250,12 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
               error.httpStatus = 503;
               throw error;
             }
-            // A 400 can be model-specific; try the next approved Gemini model.
-            if (!failure.retryable) break;
+            // A 400 can be model-specific; skip this candidate and try the next one.
+            // Only transient failures should retry the same model.
+            if (!failure.retryable && response.status !== 400) break;
 
-            const shouldRetrySameModel = retry < sameModelRetries &&
-              !failure.dailyQuota;
+            const shouldRetrySameModel = failure.retryable &&
+              retry < sameModelRetries && !failure.dailyQuota;
             if (shouldRetrySameModel) {
               await waitForRetry(bootstrapRetryDelay(response, retry), signal);
               continue;
