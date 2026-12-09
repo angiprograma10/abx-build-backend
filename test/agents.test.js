@@ -23,7 +23,7 @@ test('all agents inherit strict visual and truthful Toolbox contracts', () => {
   }
   assert.match(GLOBAL_VISUAL_RULE, /No uses azul por defecto para todo/i);
   assert.match(GLOBAL_VISUAL_RULE, /studs nativos en TopSurface/i);
-  assert.match(GLOBAL_TOOLBOX_RULE, /no define una acción genérica de búsqueda o inserción/i);
+  assert.match(GLOBAL_TOOLBOX_RULE, /No existe una acción general de búsqueda Toolbox/i);
 });
 
 test('MEGA BUILD contract prioritizes real architecture and asset integration', () => {
