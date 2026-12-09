@@ -10,12 +10,12 @@ El backend y la web ya incluyen la pasarela de capturas temporales:
 - El backend acepta solo PNG y solo una respuesta para una solicitud pendiente de 30 segundos.
 - La captura depende de permiso explícito en Roblox Studio y del permiso HTTP del plugin para el dominio del backend.
 
-**La pasarela no activa capturas por sí sola.** El plugin instalado en Roblox Studio todavía debe incorporar el módulo `plugin/MEGAStudioCapture.lua` y anunciar la feature `STUDIO_SCREEN_CAPTURE`. El repositorio no contiene el código fuente del plugin instalado, por lo que este módulo aún debe integrarse en la versión que utilizas.
+**La pasarela no puede activar el plugin por sí sola.** El módulo está preparado para capturas automáticas, pero el código fuente principal del plugin instalado no está en este repositorio. Debe integrarse una sola vez en el ciclo de conexión del plugin y anunciar la feature `STUDIO_SCREEN_CAPTURE` después de obtener permiso.
 
 ## Integración en el plugin
 
 1. Añade `plugin/MEGAStudioCapture.lua` como ModuleScript dentro del plugin.
-2. Desde un botón visible del plugin (por ejemplo, “Permitir capturas MEGA”), requiere el módulo y ejecuta:
+2. Inmediatamente después de completar la conexión del plugin con el sitio web, requiere el módulo y ejecuta automáticamente (no hace falta un botón para cada captura):
 
 ```lua
 local StudioCapture = require(path.to.MEGAStudioCapture)
@@ -23,8 +23,8 @@ local ok, message = StudioCapture.Start(currentConnectionCode)
 print(message)
 ```
 
-3. Solo después de que `Start` devuelva `true`, incluye `StudioCapture.GetFeatureName()` en la lista `features` que envía el plugin a `POST /plugin/hello`. Reenvía el reporte de capacidades para que la web conozca el permiso.
-4. Añade un control “Detener capturas” que llame `StudioCapture.Stop()`.
+3. Solo después de que `Start` devuelva `true`, incluye `StudioCapture.GetFeatureName()` en la lista `features` que envía el plugin a `POST /plugin/hello`. Reenvía el reporte de capacidades para que la web conozca el permiso. La web solicitará imágenes automáticamente durante el trabajo y mantendrá una ventana breve de capturas después de que MEGA termine de generar el plan, mientras Studio aplica la cola.
+4. Añade un control “Detener capturas” que llame `StudioCapture.Stop()`; el usuario conserva el control y puede revocar la captura en cualquier momento.
 5. Si el usuario niega el permiso, no anuncies `STUDIO_SCREEN_CAPTURE` y no intentes capturar.
 
 ## APIs oficiales utilizadas
@@ -45,8 +45,8 @@ Referencias:
 ## Qué verá el usuario
 
 Cuando la web detecte la feature anunciada:
-- Durante un trabajo activo solicitará una captura aproximadamente cada 15 segundos.
+- Durante un trabajo activo solicitará capturas aproximadamente cada 8 segundos.
 - Mostrará la última captura recibida dentro del panel de progreso.
-- El botón “Solicitar captura” permite pedir una imagen adicional.
+- El botón “Capturar ahora” permite pedir una imagen adicional; no es necesario pulsarlo para el flujo automático.
 
 Las capturas son vistas del viewport de Studio, no una grabación de la pantalla completa. La función se debe mantener opt-in y detenerse desde el plugin cuando el usuario lo solicite.
