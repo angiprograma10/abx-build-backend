@@ -405,6 +405,7 @@ function normalizePartShape(value) {
 }
 
 const EXTENDED_ACTION_TYPES = new Set([
+  'IMPORT_TOOLBOX_ASSET',
   'CREATE_MODEL_BLUEPRINT',
   'CREATE_SPAWN_SET',
   'CREATE_HIGHLIGHT',
@@ -980,6 +981,7 @@ function sanitizeExtendedValue(value, depth = 0) {
 }
 
 const EXTENDED_REQUIRED_FIELDS = Object.freeze({
+  IMPORT_TOOLBOX_ASSET: ['assetId'],
   CREATE_SPAWN_SET: ['points'],
   CREATE_HIGHLIGHT: ['target'],
   CREATE_CLICK_DETECTOR: ['target'],
@@ -1088,6 +1090,22 @@ function validateExtendedAction(raw) {
   if (typeof encoded !== 'string' || encoded.length > 128 * 1024) return null;
   const cloned = sanitizeExtendedValue(raw);
   if (!isObject(cloned) || cloned.invalid === true) return null;
+
+  // Toolbox insertion is intentionally ID-only: the model may use a real
+  // ID supplied by the user/session, but may never invent or search arbitrary assets.
+  if (raw.type === 'IMPORT_TOOLBOX_ASSET') {
+    const rawAssetId = cloned.assetId;
+    const assetId = typeof rawAssetId === 'number' && Number.isSafeInteger(rawAssetId)
+      ? String(rawAssetId)
+      : (typeof rawAssetId === 'string' ? rawAssetId.trim() : '');
+    if (!/^\d{1,20}$/.test(assetId) || !Number.isSafeInteger(Number(assetId)) || Number(assetId) <= 0) return null;
+    const parent = cloned.parent === undefined ? 'Workspace' : cloned.parent;
+    if (typeof parent !== 'string' || !validPath(parent)) return null;
+    cloned.assetId = assetId;
+    cloned.parent = parent;
+    cloned.name = cleanText(cloned.name, 80) || ('MEGA_Asset_' + assetId);
+    cloned.maxInstances = clampNumber(cloned.maxInstances, 500, 1, 1500);
+  }
 
   // Contrato compartido con el plugin MEGA: CREATE_MODEL_BLUEPRINT acepta
   // "objects" (preferido) o "parts", con 1-250 piezas BasePart.
