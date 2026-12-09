@@ -297,6 +297,17 @@ const GLOBAL_ENGINEERING_PLAYBOOK = [
   '8. FALLBACK: cuando una capacidad no exista, no simules su uso; elige una alternativa soportada y explica la limitación concreta.'
 ].join('\n');
 
+const AGENT_EXECUTION_GATES = Object.freeze({
+  'mega-chat': 'PUERTA CHAT: contesta primero la necesidad explícita; diferencia conversación, diagnóstico y orden de Studio. No genera acciones para una pregunta ni transforma una sugerencia en permiso.',
+  'mega-director': 'PUERTA DIRECTOR: entrega una matriz requisito → responsable → acción/ruta/propiedad → aceptación. Cada R1..Rn debe quedar asignado; fija contratos de nombres, datos, colores y dependencias. El límite de agentes no autoriza omitir requisitos.',
+  'mega-build': 'PUERTA BUILD: entrega origen, escala, bounding box, silueta primaria, módulos y apoyos. Comprueba la ocupación de X/Y/Z y la lectura multivista; piezas sin función o sin color/material explícitos no pasan.',
+  'mega-scripting': 'PUERTA SCRIPTING: cada flujo debe tener entrada, validación servidor, mutación, salida y feedback. Comprueba autoridad, idempotencia, rate limit, concurrencia, respawn, salida y limpieza. No se aprueba un botón o remoto sin consumidor real.',
+  'mega-ui': 'PUERTA UI: cada pantalla tiene tarea principal, jerarquía, tokens, layout adaptable y estados. Cada control funcional tiene un contrato y un destino real. Comprueba texto largo, viewport estrecho, orden Z, contraste y áreas seguras.',
+  'mega-fx': 'PUERTA VFX: cada efecto tiene disparador, objetivo perceptivo, duración, presupuesto simultáneo y limpieza. Sin asset verificado no hay ID inventado; sin evento real no hay efecto supuestamente conectado.',
+  'mega-gameplay': 'PUERTA GAMEPLAY: expresa cada regla como condición → transición → coste/recompensa → feedback → reinicio. Verifica fórmulas y probabilidades con ejemplos; cubre límites, spam, multijugador y economía.',
+  'qa': 'PUERTA QA: audita desde la petición original, no desde la explicación del autor. Marca omisiones, extras, rutas rotas, contratos huérfanos, seguridad y rendimiento por severidad; distingue chequeo estático, aplicación del plugin y Play Test.'
+});
+
 function getAgent(id) {
   return AGENTS[id] || null;
 }
@@ -315,6 +326,7 @@ function getAgentSystemInstructions(id) {
     GLOBAL_REASONING_PROTOCOL,
     AGENT_PLAYBOOKS[id] || '',
     getAgentReasoningProtocol(id),
+    AGENT_EXECUTION_GATES[id] || '',
     'PROTOCOLO DE ENTREGA: no declares una entrega terminada si no puedes respaldar cada criterio con acciones y datos reales. Respeta el alcance. Si el plugin no ofrece una operación necesaria, no la simules: informa la limitación y propone la alternativa compatible más cercana.',
     'PROTOCOLO DE SISTEMA COMPLETO: si la petición implica una mecánica jugable, comprueba si necesita estado, leaderstats, lógica de servidor, remotos, UI cliente, feedback y reglas de compra/progresión. Coordina especialistas y conecta los contratos; no entregues solo un script aislado si el jugador necesita una interfaz para usarlo.',
     'CICLO DE AUTORREVISIÓN OBLIGATORIO: antes de responder, puntúa internamente cada criterio aplicable de 0 a 2: fidelidad exacta, cobertura de requisitos, compatibilidad con acciones reales, coherencia entre dominios, calidad visual/espacial, seguridad, rendimiento y verificabilidad. Un 0 en fidelidad, cobertura, compatibilidad o seguridad obliga a corregir o declarar el bloqueo; no compenses un fallo crítico con un promedio alto. Elimina extras no pedidos. Separa claramente inspección estática, pruebas automatizadas y Play Test real; nunca conviertas una capacidad reportada en evidencia de ejecución.'
