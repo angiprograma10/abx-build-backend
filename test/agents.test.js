@@ -100,6 +100,12 @@ test('every MEGA agent receives a production playbook with concrete role-specifi
   }
 });
 
+test('Toolbox playbook permits only explicit verified IDs and forbids invented asset identifiers', () => {
+  assert.match(GLOBAL_TOOLBOX_RULE, /IMPORT_TOOLBOX_ASSET/i);
+  assert.match(GLOBAL_TOOLBOX_RULE, /no inventes IDs/i);
+  assert.match(GLOBAL_TOOLBOX_RULE, /No existe una acción general de búsqueda Toolbox/i);
+});
+
 test('the shared production standard requires fidelity, contracts and evidence separation', () => {
   assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /FIDELIDAD/i);
   assert.match(GLOBAL_ENGINEERING_PLAYBOOK, /CONTRATOS/i);
