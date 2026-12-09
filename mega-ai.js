@@ -1124,7 +1124,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
           }
         }
         const visualEvidenceInstruction = safeVisualImage
-          ? '\n\nEVIDENCIA VISUAL: se adjunta una captura PNG reciente del viewport 3D de Roblox Studio (sin UI). Úsala para comprobar apariencia, escala relativa, distribución y alineación visibles. Puede no reflejar cambios posteriores a la captura; no deduzcas scripts, propiedades internas, funcionamiento o contenido fuera del encuadre a partir de ella.'
+          ? '\n\nEVIDENCIA VISUAL: se adjunta una imagen visual proporcionada por el usuario: puede ser una propuesta de Nano Banana seleccionada como referencia de construcción o una captura reciente de Roblox Studio. Si el mensaje incluye una propuesta seleccionada, trátala como objetivo visual prioritario y reproduce su composición, silueta, proporciones, distribución, colores, materiales e iluminación con la máxima fidelidad que permitan las acciones del plugin. Si es una captura de Studio, úsala como evidencia del estado visible actual; no deduzcas scripts, propiedades internas ni funcionamiento a partir de píxeles.'
           : '';
 
         // Prefer the model that already succeeded in this specialist call.
