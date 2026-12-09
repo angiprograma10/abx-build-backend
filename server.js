@@ -1649,6 +1649,14 @@ app.get('/', (_req, res) => {
       mega: Boolean(megaStatus.configured),
       gemini: Boolean(GEMINI_API_KEY)
     },
+    textInference: {
+      available: Boolean(megaStatus.configured),
+      provider: megaStatus.primaryProvider,
+      geminiApiKeyConfigured: Boolean(GEMINI_API_KEY),
+      ownEndpointConfigured: Boolean(megaStatus.endpointConfigured),
+      requiredConfiguration: megaStatus.configured ? null : 'GEMINI_API_KEY o MEGA_INFERENCE_URL',
+      reasonCode: megaStatus.configured ? null : 'TEXT_INFERENCE_NOT_CONFIGURED'
+    },
     historyDatabaseConfigured: historyDbConfigured(),
     features: [
       'session-queue', 'action-validation',
