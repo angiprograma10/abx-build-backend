@@ -13,7 +13,8 @@ local RunService = game:GetService("RunService")
 local API_BASE = "https://abx-build-backend.onrender.com"
 local POLL_INTERVAL = 2.5
 local CAPTURE_WAIT_LIMIT = 15
-local TARGET_SIZE = Vector2.new(640, 360)
+-- Keep worst-case uncompressed RGBA data below the backend's 900 KB base64 cap.
+local TARGET_SIZE = Vector2.new(480, 270)
 
 local running = false
 local permissionGranted = false
