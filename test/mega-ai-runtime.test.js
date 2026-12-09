@@ -207,7 +207,7 @@ test('generates the three MEGA visual proposals without an undefined system inst
         output: { data: [{ url: 'https://black-forest-labs-flux-1-schnell.hf.space/gradio_api/file=tmp/' + generatedImages + '.png', mime_type: 'image/png' }, 42] },
         success: true
       };
-      return new Response('event: complete\\ndata: ' + JSON.stringify(payload) + '\\n\\n', {
+      return new Response('event: complete\ndata: ' + JSON.stringify(payload) + '\n\n', {
         status: 200, headers: { 'Content-Type': 'text/event-stream' }
       });
     }
