@@ -2192,7 +2192,6 @@ module.exports = {
   buildIntegratedProgressionTasks,
   inferRequiredSpecialists,
   buildRequiredSpecialistTasks,
-  getConfiguredQaPasses,
   isNewGameCreationRequest,
   classifyChangeMode,
   guardIncrementalActions,
