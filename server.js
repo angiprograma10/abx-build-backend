@@ -1668,6 +1668,7 @@ app.get('/inference/status', rateLimit(60), (_req, res) => {
     fallbackEnabled: status.fallbackEnabled,
     modelConfigured: status.modelConfigured,
     baseModel: status.baseModel,
+    nanoBanana: getNanoBananaStatus(),
     models: status.models.map(({ id, name, available, plan, priceLabel }) => ({
       id, name, available, plan, priceLabel
     }))
@@ -2991,8 +2992,13 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     'mega-go': 165 * 1000,
     'mega-max': 180 * 1000
   };
+  const isDesignProposalRequest = selectedProvider === 'mega' && req.body?.designOnly === true;
   const requestTimeout = selectedProvider === 'mega'
-    ? Math.max(megaTimeouts[model] || CONFIG.geminiTimeoutMs, isComplexGeometryRequest(message) ? 120 * 1000 : 0)
+    ? Math.max(
+        megaTimeouts[model] || CONFIG.geminiTimeoutMs,
+        isComplexGeometryRequest(message) ? 120 * 1000 : 0,
+        isDesignProposalRequest ? 150 * 1000 : 0
+      )
     : CONFIG.geminiTimeoutMs;
   const timeout = setTimeout(() => controller.abort(), requestTimeout);
   const requestedRequestId = cleanText(req.body?.requestId, 100);
