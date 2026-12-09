@@ -69,7 +69,7 @@ test('reports opt-in Studio capture and a bounded structural project snapshot wi
     }
   });
   assert.match(context, /captura PNG del viewport/i);
-  assert.match(context, /no contiene Script\\.Source/i);
+  assert.ok(context.includes('No contiene Script.Source'));
   assert.match(context, /instantánea limitada/i);
   assert.match(context, /Arena/);
   assert.match(context, /no incluye código fuente/i);
