@@ -54,4 +54,29 @@ test('passes verified STUDS, color, queue and action-memory features to MEGA age
   assert.match(context, /AUDIT_BUILD_QUALITY/i);
   assert.match(context, /solo lectura/i);
   assert.match(context, /no como prueba de Play Test/i);
+
+test('reports opt-in Studio capture and a bounded structural project snapshot without source content', () => {
+  const context = buildPluginCapabilityContext({
+    version: '11.0.0',
+    capabilities: ['CREATE_PART', 'INSPECT_PROJECT'],
+    features: ['STUDIO_SCREEN_CAPTURE'],
+    projectSnapshot: {
+      capturedAt: '2026-12-08T21:00:00.000Z',
+      counts: { parts: 24, models: 3, scripts: 4 },
+      services: [{ service: 'Workspace', roots: [{ name: 'Arena', className: 'Model', childCount: 12 }] }],
+      truncated: false
+    }
+  });
+  assert.match(context, /captura PNG del viewport/i);
+  assert.match(context, /instantánea limitada/i);
+  assert.match(context, /Arena/);
+  assert.match(context, /no incluye código fuente/i);
+  assert.match(context, /desactualizada/i);
+});
+
+test('does not claim a screenshot when capture feature is missing', () => {
+  const context = buildPluginCapabilityContext({ version: '11.0.0', capabilities: [], features: [] });
+  assert.doesNotMatch(context, /CAPTURA VISUAL DE STUDIO disponible/);
+});
+
 });
