@@ -159,8 +159,9 @@ test('generates the three MEGA visual proposals without an undefined system inst
     'MEGA_HF_ALLOW_PAID',
     'MEGA_BOOTSTRAP_MODEL',
     'MEGA_BOOTSTRAP_FALLBACK_MODELS',
-    'MEGA_NANO_BANANA_ENABLED',
-    'MEGA_NANO_BANANA_MODEL',
+    'HF_TOKEN',
+    'HUGGINGFACEHUB_API_TOKEN',
+    'MEGA_FREE_IMAGE_SPACE_URL',
     'GEMINI_API_KEY'
   ];
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
@@ -170,8 +171,8 @@ test('generates the three MEGA visual proposals without an undefined system inst
   process.env.GEMINI_API_KEY = 'temporary-test-key';
   process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-3.5-flash-lite';
   process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = '';
-  process.env.MEGA_NANO_BANANA_ENABLED = 'true';
-  process.env.MEGA_NANO_BANANA_MODEL = 'gemini-3.1-flash-lite-image';
+  process.env.HF_TOKEN = 'temporary-test-hf-token';
+  process.env.MEGA_FREE_IMAGE_SPACE_URL = 'https://black-forest-labs-flux-1-schnell.hf.space';
   delete process.env.MEGA_INFERENCE_URL;
   delete process.env.MEGA_HF_ALLOW_PAID;
 
@@ -186,17 +187,32 @@ test('generates the three MEGA visual proposals without an undefined system inst
   };
   let capturedRequest = null;
   let generatedImages = 0;
-  const fakeImage = Buffer.from('nano-banana-test-image'.repeat(120)).toString('base64');
-  global.fetch = async (url, options) => {
-    if (String(url).includes('gemini-3.1-flash-lite-image')) {
+  const fakeImageBytes = Buffer.from('fake-flux-image'.repeat(120));
+  const fakeImage = fakeImageBytes.toString('base64');
+  global.fetch = async (url, options = {}) => {
+    if (String(url).endsWith('/config')) {
+      return new Response(JSON.stringify({ dependencies: [{ id: 5, api_name: '/infer' }] }), {
+        status: 200, headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (String(url).endsWith('/gradio_api/queue/join')) {
       generatedImages += 1;
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: fakeImage } }] } }]
-        })
+      return new Response(JSON.stringify({ event_id: 'flux-event-' + generatedImages }), {
+        status: 200, headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (String(url).includes('/gradio_api/queue/data')) {
+      const payload = {
+        msg: 'process_completed',
+        output: { data: [{ url: 'https://black-forest-labs-flux-1-schnell.hf.space/gradio_api/file=tmp/' + generatedImages + '.png', mime_type: 'image/png' }, 42] },
+        success: true
       };
+      return new Response('event: complete\\ndata: ' + JSON.stringify(payload) + '\\n\\n', {
+        status: 200, headers: { 'Content-Type': 'text/event-stream' }
+      });
+    }
+    if (String(url).includes('/gradio_api/file=')) {
+      return new Response(fakeImageBytes, { status: 200, headers: { 'Content-Type': 'image/png' } });
     }
     capturedRequest = JSON.parse(options.body);
     return {
@@ -218,7 +234,7 @@ test('generates the three MEGA visual proposals without an undefined system inst
     assert.equal(result.designOptions.length, 3);
     assert.equal(result.designOptions[0].title, 'Minimalista');
     assert.equal(generatedImages, 3);
-    assert.equal(result.imageProvider, 'google-nano-banana');
+    assert.equal(result.imageProvider, 'huggingface-zerogpu');
     assert.equal(result.designOptions[0].imageBase64, fakeImage);
     assert.ok(capturedRequest);
     assert.match(capturedRequest.systemInstruction.parts[0].text, /MEGA PROFESSIONAL QUALITY ENGINE|ESTÁNDAR PROFESIONAL OBLIGATORIO/);
