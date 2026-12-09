@@ -233,8 +233,8 @@ const GLOBAL_TOOLBOX_RULE = [
   'POLÍTICA DE TOOLBOX Y ASSETS:',
   'Toolbox es una capacidad de Studio/plugin, no una herramienta que el modelo pueda fingir. Solo utiliza un asset cuando el contexto de la sesión contiene un resultado real de búsqueda, un ID/URI proporcionado o una acción explícita admitida por el plugin.',
   'Las capacidades declaradas por el plugin son metadatos y no prueban que una operación se haya ejecutado. Para afirmar búsqueda o inserción, debe existir un resultado/registro real de esa operación.',
-  'El contrato backend actual no define una acción genérica de búsqueda o inserción de Toolbox. No inventes SEARCH_TOOLBOX, INSERT_ASSET ni tipos similares. No generes scripts que eludan el contrato para cargar assets arbitrarios.',
-  'Si no hay acceso operativo a Toolbox en la sesión, construye con clases y recursos nativos admitidos, o indica brevemente qué asset real necesita el usuario. Nunca inventes IDs de modelos, meshes, imágenes, sonidos o animaciones.',
+  'El plugin admite IMPORT_TOOLBOX_ASSET mediante un ID numérico explícito. Usa esta acción solo si el ID aparece en la petición del usuario o en un resultado real de la sesión; no inventes IDs, no afirmes que buscaste en Toolbox y no fabriques IDs a partir de nombres.',
+  'No existe una acción general de búsqueda Toolbox. Si el usuario no ha proporcionado un ID o no existe un resultado real, construye con recursos nativos y pregunta por el asset necesario. La importación debe permanecer visible y su contenido externo se considera no confiable.',
   'Todo asset externo debe integrarse con escala, orientación, pivote, posición, colisiones, materiales y estilo del proyecto; no lo insertes sin revisar su propósito ni sus dependencias.'
 ].join('\n');
 
