@@ -1643,8 +1643,10 @@ app.get('/', (_req, res) => {
     ok: true,
     service: 'MEGA AI Backend',
     version: '4.0.0-alpha.1',
-    aiConfigured: Boolean(megaStatus.configured || GEMINI_API_KEY),
+    aiConfigured: Boolean(megaStatus.configured),
     providers: {
+      // The web catalog routes each MEGA tier through provider "mega".
+      mega: Boolean(megaStatus.configured),
       gemini: Boolean(GEMINI_API_KEY)
     },
     historyDatabaseConfigured: historyDbConfigured(),
@@ -1668,6 +1670,15 @@ app.get('/inference/status', rateLimit(60), (_req, res) => {
     fallbackEnabled: status.fallbackEnabled,
     modelConfigured: status.modelConfigured,
     baseModel: status.baseModel,
+    textInference: {
+      available: Boolean(status.configured),
+      provider: status.primaryProvider,
+      runtimeMode: status.runtimeMode,
+      ownEndpointConfigured: Boolean(status.endpointConfigured),
+      geminiApiKeyConfigured: Boolean(GEMINI_API_KEY),
+      requiredConfiguration: status.configured ? null : 'GEMINI_API_KEY o MEGA_INFERENCE_URL',
+      reasonCode: status.configured ? null : 'TEXT_INFERENCE_NOT_CONFIGURED'
+    },
     freeImageGeneration: getFreeImageStatus(),
     models: status.models.map(({ id, name, available, plan, priceLabel }) => ({
       id, name, available, plan, priceLabel
@@ -1681,8 +1692,10 @@ app.get('/health', (_req, res) => {
     ok: true,
     uptime: Math.floor(process.uptime()),
     activeSessions: sessions.size,
-    aiConfigured: Boolean(megaStatus.configured || GEMINI_API_KEY),
+    aiConfigured: Boolean(megaStatus.configured),
     providers: {
+      // The web catalog routes each MEGA tier through provider "mega".
+      mega: Boolean(megaStatus.configured),
       gemini: Boolean(GEMINI_API_KEY)
     },
     historyDatabaseConfigured: historyDbConfigured()
@@ -2108,6 +2121,19 @@ app.post('/report', rateLimit(90), (req, res) => {
   };
   session.projectMemory.push(report);
   if (session.projectMemory.length > 12) session.projectMemory.shift();
+
+  // Minimal activity marker: the website uses this to request an automatic
+  // Studio screenshot after a plugin action actually advances the project.
+  if (status === 'applied' || status === 'failed') {
+    session.studioActivitySequence = (Number(session.studioActivitySequence) || 0) + 1;
+    session.studioActivity = {
+      id: String(session.studioActivitySequence),
+      status,
+      type,
+      message: report.message,
+      timestamp: report.timestamp
+    };
+  }
 
   res.json({ ok: true, stored: true, memoryEntries: session.projectMemory.length });
 });
@@ -2591,7 +2617,6 @@ async function createBuildBlueprint({ model, apiKey, message, history, signal, b
           contents: [{ role: 'user', parts: [{ text: planningPrompt }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.1,
             maxOutputTokens: 2200
           }
         })
@@ -2732,7 +2757,6 @@ async function reviewConstructionDraft({ provider, model, apiKey, message, draft
           contents: [{ role: 'user', parts: [{ text: reviewMessage }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.1,
             maxOutputTokens: CONFIG.maxOutputTokens
           }
         })
@@ -2848,7 +2872,13 @@ app.get('/chat/progress/:code', rateLimit(120), (req, res) => {
   if (!progress || (requestId && progress.requestId !== requestId)) {
     return res.json({ ok: true, progress: null });
   }
-  return res.json({ ok: true, progress });
+  return res.json({
+    ok: true,
+    progress: {
+      ...progress,
+      studioActivity: session.studioActivity || null
+    }
+  });
 });
 
 app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) => {
@@ -2873,6 +2903,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
   if (!clientId) {
     return res.status(400).json({ ok: false, error: 'No pude identificar esta sesión del sitio. Recarga la página e inténtalo de nuevo.' });
   }
+  session.studioActivity = null;
   // A screenshot is inference input only when this same connected site session
   // explicitly requested capture and the PNG is still recent and in memory.
   const latestStudioCapture = session.captureOwnerClientId === clientId
@@ -3315,7 +3346,6 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
                 contents,
                 generationConfig: {
                   responseMimeType: 'application/json',
-                  temperature: 0.15,
                   maxOutputTokens: task.maxTokens
                 }
               })
