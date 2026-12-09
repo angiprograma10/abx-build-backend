@@ -42,15 +42,18 @@ Referencias:
 - https://create.roblox.com/docs/reference/engine/classes/EncodingService
 - https://create.roblox.com/docs/cloud-services/http-service
 
-## Nano Banana: configuración y costo
+## Generación de imágenes gratis para las propuestas MEGA
 
-Las tres propuestas con imágenes reales usan la API oficial de Gemini Nano Banana 2 Lite (gemini-3.1-flash-lite-image). La generación está desactivada por defecto para evitar cargos accidentales. El nivel gratuito de la API no está disponible para este modelo de imagen; Google publica un precio estándar aproximado de USD $0.0336 por imagen 1K. Tres propuestas cuestan aproximadamente USD $0.1008 por solicitud, más el costo de entrada de texto y cualquier cambio futuro de tarifa.
+MEGA utiliza FLUX.1 [Schnell] mediante el Space oficial de Black Forest Labs en Hugging Face ZeroGPU:
+- Modelo: `black-forest-labs/FLUX.1-schnell`
+- Endpoint Gradio: `/infer`
+- Resolución usada por MEGA: 1024 × 1024
+- Pasos: 4
+- Cuota documentada para cuenta gratuita: 5 minutos diarios de GPU por cuenta.
 
-No habilites MEGA_NANO_BANANA_ENABLED=true ni actives facturación sin que un adulto responsable revise y autorice primero el costo. Si se autoriza, configura en Render:
-- MEGA_NANO_BANANA_ENABLED=true
-- MEGA_NANO_BANANA_MODEL=gemini-3.1-flash-lite-image
+El uso se autentica con el token de Hugging Face del usuario, almacenado solo como variable de entorno en Render (`HF_TOKEN` o `HUGGINGFACEHUB_API_TOKEN`). El token no se envía al navegador ni al plugin. El endpoint `/inference/status` reporta si existe una credencial configurada, el modelo y la cuota diaria publicada, sin revelar el secreto.
 
-La clave GEMINI_API_KEY existente se reutiliza en el servidor; nunca se envía al navegador ni al plugin. El endpoint /inference/status indica si Nano Banana está habilitado y configurado sin revelar secretos.
+**Política de costo:** MEGA no usa Hugging Face Inference Providers de pago, no compra créditos y no tiene proveedor de imágenes de respaldo de pago. Si la cuota gratuita se agota o ZeroGPU rechaza la solicitud, MEGA detiene la generación y muestra un aviso; no cambia a Nano Banana ni a otro servicio facturable. El límite de 5 minutos es diario y puede haber colas o disponibilidad variable.
 
 ## Qué verá el usuario
 
