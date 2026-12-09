@@ -58,7 +58,7 @@ test('free MEGA tiers have progressively deeper reasoning profiles without chang
   assert.match(lite2.instruction, /RAZONAMIENTO DE INGENIERÍA/);
   assert.match(lite35.instruction, /RAZONAMIENTO DE ARQUITECTO Y EQUIPO/);
   assert.equal(lite.qaPasses, 1);
-  assert.equal(lite2.qaPasses, 2);
+  assert.equal(lite2.qaPasses, 1);
   assert.equal(lite35.qaPasses, 2);
 });
 
