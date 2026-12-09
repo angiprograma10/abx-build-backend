@@ -215,6 +215,7 @@ test('generates the three MEGA visual proposals without an undefined system inst
   };
   let capturedRequest = null;
   let generatedImages = 0;
+  let modelRequests = 0;
   const fakeImageBytes = Buffer.from('fake-flux-image'.repeat(120));
   const fakeImage = fakeImageBytes.toString('base64');
   global.fetch = async (url, options = {}) => {
@@ -242,6 +243,18 @@ test('generates the three MEGA visual proposals without an undefined system inst
     if (String(url).includes('/gradio_api/file=')) {
       return new Response(fakeImageBytes, { status: 200, headers: { 'Content-Type': 'image/png' } });
     }
+    if (String(url).includes('/models/')) {
+      modelRequests += 1;
+      if (modelRequests === 1) {
+        return new Response(JSON.stringify({
+          error: { code: 400, status: 'INVALID_ARGUMENT', message: 'Model-specific request rejection' }
+        }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+      }
+      capturedRequest = JSON.parse(options.body);
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(expected) }] } }]
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     capturedRequest = JSON.parse(options.body);
     return {
       ok: true,
@@ -265,6 +278,7 @@ test('generates the three MEGA visual proposals without an undefined system inst
     assert.equal(result.imageProvider, 'huggingface-zerogpu');
     assert.equal(result.designOptions[0].imageBase64, fakeImage);
     assert.ok(capturedRequest);
+    assert.equal(modelRequests, 2, 'a model-specific 400 should try the next allowed Gemini model');
     assert.equal(Object.hasOwn(capturedRequest.generationConfig, 'temperature'), false,
       'Gemini 3.5+ requests must use model-managed sampling settings');
     assert.match(capturedRequest.systemInstruction.parts[0].text, /MEGA PROFESSIONAL QUALITY ENGINE|ESTÁNDAR PROFESIONAL OBLIGATORIO/);
