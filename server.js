@@ -7,7 +7,7 @@ const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listC
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext, sanitizeProjectSnapshot } = require('./agents/plugin-context');
-const { getNanoBananaStatus } = require('./nano-banana');
+const { getFreeImageStatus } = require('./free-image-generation');
 
 const app = express();
 app.disable('x-powered-by');
@@ -1668,7 +1668,7 @@ app.get('/inference/status', rateLimit(60), (_req, res) => {
     fallbackEnabled: status.fallbackEnabled,
     modelConfigured: status.modelConfigured,
     baseModel: status.baseModel,
-    nanoBanana: getNanoBananaStatus(),
+    freeImageGeneration: getFreeImageStatus(),
     models: status.models.map(({ id, name, available, plan, priceLabel }) => ({
       id, name, available, plan, priceLabel
     }))
@@ -2973,7 +2973,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     const selectedImage = selectedDesignInput.imageBase64;
     const selectedImageMime = cleanText(selectedDesignInput.imageMimeType, 40).toLowerCase();
     if (typeof selectedImage === 'string' && selectedImage.length >= 1000 &&
-        selectedImage.length <= 1400000 && /^[A-Za-z0-9+/]+={0,2}$/.test(selectedImage) &&
+        selectedImage.length <= 2500000 && /^[A-Za-z0-9+/]+={0,2}$/.test(selectedImage) &&
         ['image/png', 'image/jpeg', 'image/webp'].includes(selectedImageMime)) {
       visualImageBase64 = selectedImage;
     }
@@ -2997,7 +2997,8 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     ? Math.max(
         megaTimeouts[model] || CONFIG.geminiTimeoutMs,
         isComplexGeometryRequest(message) ? 120 * 1000 : 0,
-        isDesignProposalRequest ? 150 * 1000 : 0
+        // Three sequential ZeroGPU image generations can queue independently.
+        isDesignProposalRequest ? 240 * 1000 : 0
       )
     : CONFIG.geminiTimeoutMs;
   const timeout = setTimeout(() => controller.abort(), requestTimeout);
@@ -3582,17 +3583,26 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       message: cleanText(error?.message, 220)
     };
     console.error('[INFERENCE_UNCLASSIFIED_FAILURE]', JSON.stringify(providerError));
-    const nanoBananaBlocked = error?.code === 'MEGA_NANO_BANANA_DISABLED';
-    return res.status(nanoBananaBlocked ? 503 : (selectedProvider === 'mega' ? 503 : 502)).json({
+    const freeFluxError = typeof error?.code === 'string' && error.code.startsWith('MEGA_HF_FLUX_');
+    const freeFluxQuota = error?.code === 'MEGA_HF_FLUX_QUOTA';
+    const freeFluxAuth = error?.code === 'MEGA_HF_FLUX_AUTH_REQUIRED' || error?.code === 'MEGA_HF_FLUX_AUTH';
+    const publicCode = freeFluxError
+      ? error.code
+      : (selectedProvider === 'mega' ? 'MEGA_INTERNAL_INFERENCE_ERROR' : 'PROVIDER_CONNECTION_FAILED');
+    const publicMessage = freeFluxQuota
+      ? 'Se agotó o está temporalmente ocupada la cuota gratuita diaria de Hugging Face ZeroGPU. MEGA se detuvo sin cambiar a ningún servicio de pago. Inténtalo cuando se renueve la cuota.'
+      : freeFluxAuth
+        ? 'Falta configurar HF_TOKEN en Render para usar la cuota gratuita de tu cuenta de Hugging Face. No se llamó a ningún servicio de imágenes de pago.'
+        : freeFluxError
+          ? 'El servicio gratuito de imágenes FLUX no pudo completar la solicitud. MEGA no cambió a un servicio de pago. Código: ' + diagnosticId
+          : (selectedProvider === 'mega'
+            ? 'MEGA encontró un fallo interno al comunicarse con su motor de IA. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId
+            : 'El proveedor seleccionado no pudo completar la solicitud. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId);
+    return res.status(selectedProvider === 'mega' ? 503 : 502).json({
       ok: false,
-      code: nanoBananaBlocked ? 'MEGA_NANO_BANANA_DISABLED' :
-        (selectedProvider === 'mega' ? 'MEGA_INTERNAL_INFERENCE_ERROR' : 'PROVIDER_CONNECTION_FAILED'),
+      code: publicCode,
       diagnosticId,
-      error: nanoBananaBlocked
-        ? 'Las imágenes reales de Nano Banana aún no están habilitadas en el backend. No se mostraron miniaturas falsas ni se aplicaron cambios.'
-        : (selectedProvider === 'mega'
-          ? 'MEGA encontró un fallo interno al comunicarse con su motor de IA. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId
-          : 'El proveedor seleccionado no pudo completar la solicitud. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId)
+      error: publicMessage
     });
   } finally {
     clearTimeout(timeout);
