@@ -134,6 +134,7 @@ test('all MEGA specialists inherit measurable self-review and evidence separatio
     assert.match(prompt, /puntúa internamente/i);
     assert.match(prompt, /no conviertas una capacidad reportada en evidencia de ejecución/i);
   }
+});
 
 test('all specialists receive a dedicated execution gate for their exact domain', () => {
   const markers = {
