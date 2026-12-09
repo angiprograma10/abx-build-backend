@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getBootstrapModelCandidates, generateMegaResponse, generateMegaDesignOptions } = require('../mega-ai');
+const { getBootstrapModelCandidates, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions } = require('../mega-ai');
 
 test('MEGA bootstrap candidates stay inside the free Gemini allowlist', () => {
   const keys = ['MEGA_LITE_3_5_MODEL', 'MEGA_BOOTSTRAP_MODEL', 'MEGA_BOOTSTRAP_FALLBACK_MODELS', 'GEMINI_MODEL'];
@@ -58,6 +58,37 @@ test('a specialist-specific free Gemini model takes precedence over the global d
   }
 });
 
+
+
+test('Lite and Lite 2.0 receive bounded history while higher tiers retain the full history', () => {
+  const history = Array.from({ length: 14 }, (_, index) => ({
+    role: index % 2 ? 'model' : 'user',
+    parts: [{ text: 'mensaje-' + index + ' ' + 'x'.repeat(5000) }]
+  }));
+  const lite = normalizeTierHistory(history, 'mega-lite');
+  const lite2 = normalizeTierHistory(history, 'mega-lite-2');
+  const other = normalizeTierHistory(history, 'mega-lite-3-5');
+  assert.ok(lite.length <= 7);
+  assert.ok(lite2.length <= 9);
+  assert.ok(lite.every(item => item.content.length <= 2200));
+  assert.ok(lite2.every(item => item.content.length <= 2800));
+  assert.equal(other.length, 12);
+  assert.ok(other.every(item => item.content.length === 4000));
+});
+
+test('Lite skips redundant model QA for safe single-specialist tasks but keeps it for high-impact work', () => {
+  const tier = { id: 'mega-lite', qaPasses: 1 };
+  assert.equal(getConfiguredQaPasses({ fastSpecialist: 'mega-build', tier, message: 'Crear un árbol decorativo.' }), 0);
+  assert.equal(getConfiguredQaPasses({ fastSpecialist: 'mega-scripting', tier, message: 'Dar monedas al comprar.' }), 1);
+  assert.equal(getConfiguredQaPasses({ fastSpecialist: 'mega-scripting', tier, message: 'Guardar datos con DataStore.' }), 1);
+});
+
+test('Lite 2.0 keeps one complete review and does not repeat the old second audit', () => {
+  const tier = { id: 'mega-lite-2', qaPasses: 1 };
+  assert.equal(getConfiguredQaPasses({ fastSpecialist: 'mega-ui', tier, message: 'Crear un menú.' }), 1);
+  assert.equal(getConfiguredQaPasses({ newGameCreation: true, tier }), 1);
+  assert.equal(getConfiguredQaPasses({ integratedProgression: true, tier }), 1);
+});
 
 test('classifies a failed Gradio Space result connection instead of leaking an unclassified fetch error', async () => {
   const keys = [
