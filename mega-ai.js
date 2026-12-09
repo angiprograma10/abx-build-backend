@@ -1123,7 +1123,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
           }
         }
         const visualEvidenceInstruction = safeVisualImage
-          ? '\\n\\nEVIDENCIA VISUAL: se adjunta una captura PNG reciente del viewport 3D de Roblox Studio (sin UI). Úsala para comprobar apariencia, escala relativa, distribución y alineación visibles. Puede no reflejar cambios posteriores a la captura; no deduzcas scripts, propiedades internas, funcionamiento o contenido fuera del encuadre a partir de ella.'
+          ? '\n\nEVIDENCIA VISUAL: se adjunta una captura PNG reciente del viewport 3D de Roblox Studio (sin UI). Úsala para comprobar apariencia, escala relativa, distribución y alineación visibles. Puede no reflejar cambios posteriores a la captura; no deduzcas scripts, propiedades internas, funcionamiento o contenido fuera del encuadre a partir de ella.'
           : '';
 
         // Prefer the model that already succeeded in this specialist call.
