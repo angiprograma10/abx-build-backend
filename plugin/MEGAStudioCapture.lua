@@ -1,7 +1,9 @@
 -- MEGA Studio Capture helper
--- Integrate this ModuleScript into the installed MEGA Studio plugin.
--- The plugin must call Start(connectionCode) from a user-visible button.
--- Screenshots are captured only after the user grants Studio's screenshot permission.
+-- MEGA Studio capture module v2.
+-- Integrate this ModuleScript into the installed plugin and call Start(connectionCode)
+-- automatically after the user successfully connects the plugin to the website.
+-- Roblox Studio will request screenshot permission once; captures are then automatic
+-- only while the website has an active build request.
 
 local HttpService = game:GetService("HttpService")
 local StudioCaptureService = game:GetService("StudioCaptureService")
