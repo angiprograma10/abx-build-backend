@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, closeDatabase } = require('./database');
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
-const { buildPluginCapabilityContext } = require('./agents/plugin-context');
+const { buildPluginCapabilityContext, sanitizeProjectSnapshot } = require('./agents/plugin-context');
 
 const app = express();
 app.disable('x-powered-by');
@@ -1521,7 +1521,7 @@ function validPluginFeatures(value) {
 function makeSession() {
   return {
     connected: false,
-    plugin: { version: '', capabilities: [], features: [], reportedAt: null },
+    plugin: { version: '', capabilities: [], features: [], reportedAt: null, projectSnapshot: null },
     createdAt: Date.now(),
     lastSeen: Date.now(),
     queue: [],
@@ -1723,6 +1723,40 @@ app.post('/plugin/hello', rateLimit(30), (req, res) => {
     capabilitiesReceived: session.plugin.capabilities.length,
     featuresReceived: session.plugin.features.length,
     note: 'Capacidades declaradas por el plugin; no equivalen a pruebas de ejecución en Studio.'
+  });
+});
+
+app.post('/plugin/context', rateLimit(18), (req, res) => {
+  const code = validCode(req.body?.code);
+  const session = code ? getSession(code) : null;
+  if (!session || !session.connected) {
+    return res.status(404).json({ ok: false, error: 'Sesión de plugin no encontrada.' });
+  }
+  if (!session.plugin || !session.plugin.version) {
+    return res.status(409).json({ ok: false, error: 'Registra primero las capacidades del plugin.' });
+  }
+  let serialized = '';
+  try { serialized = JSON.stringify(req.body?.snapshot); } catch {
+    return res.status(400).json({ ok: false, error: 'Instantánea del proyecto inválida.' });
+  }
+  if (!serialized || serialized.length > 24000) {
+    return res.status(413).json({ ok: false, error: 'La instantánea supera el límite permitido.' });
+  }
+  const snapshot = sanitizeProjectSnapshot(req.body.snapshot);
+  if (!snapshot) {
+    return res.status(400).json({ ok: false, error: 'No se pudo validar la estructura del proyecto.' });
+  }
+  session.plugin.projectSnapshot = snapshot;
+  session.plugin.snapshotReportedAt = new Date().toISOString();
+  session.lastSeen = Date.now();
+  const nodeCount = snapshot.services.reduce((total, item) =>
+    total + (Array.isArray(item.roots) ? item.roots.length : 0), 0);
+  return res.json({
+    ok: true,
+    stored: true,
+    serviceCount: snapshot.services.length,
+    rootCount: nodeCount,
+    truncated: snapshot.truncated
   });
 });
 
