@@ -7,6 +7,7 @@ const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listC
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext, sanitizeProjectSnapshot } = require('./agents/plugin-context');
+const { getNanoBananaStatus } = require('./nano-banana');
 
 const app = express();
 app.disable('x-powered-by');
@@ -1969,6 +1970,16 @@ app.post('/capture/request', rateLimit(30), (req, res) => {
   if (!clientId) return res.status(400).json({ ok: false, error: 'Perfil de usuario inválido para capturas.' });
   if (!/^[a-zA-Z0-9_-]{8,100}$/.test(requestId)) {
     return res.status(400).json({ ok: false, error: 'Identificador de captura inválido.' });
+  }
+  const pendingCapture = session.pendingCapture;
+  if (pendingCapture && Date.now() - pendingCapture.requestedAt < 25000) {
+    session.captureOwnerClientId = clientId;
+    return res.json({
+      ok: true,
+      requested: true,
+      alreadyPending: true,
+      requestId: pendingCapture.requestId
+    });
   }
   session.captureOwnerClientId = clientId;
   session.pendingCapture = {
