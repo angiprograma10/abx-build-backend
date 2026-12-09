@@ -54,6 +54,7 @@ test('passes verified STUDS, color, queue and action-memory features to MEGA age
   assert.match(context, /AUDIT_BUILD_QUALITY/i);
   assert.match(context, /solo lectura/i);
   assert.match(context, /no como prueba de Play Test/i);
+});
 
 test('reports opt-in Studio capture and a bounded structural project snapshot without source content', () => {
   const context = buildPluginCapabilityContext({
