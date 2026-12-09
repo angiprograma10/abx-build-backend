@@ -3582,13 +3582,17 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       message: cleanText(error?.message, 220)
     };
     console.error('[INFERENCE_UNCLASSIFIED_FAILURE]', JSON.stringify(providerError));
-    return res.status(selectedProvider === 'mega' ? 503 : 502).json({
+    const nanoBananaBlocked = error?.code === 'MEGA_NANO_BANANA_DISABLED';
+    return res.status(nanoBananaBlocked ? 503 : (selectedProvider === 'mega' ? 503 : 502)).json({
       ok: false,
-      code: selectedProvider === 'mega' ? 'MEGA_INTERNAL_INFERENCE_ERROR' : 'PROVIDER_CONNECTION_FAILED',
+      code: nanoBananaBlocked ? 'MEGA_NANO_BANANA_DISABLED' :
+        (selectedProvider === 'mega' ? 'MEGA_INTERNAL_INFERENCE_ERROR' : 'PROVIDER_CONNECTION_FAILED'),
       diagnosticId,
-      error: selectedProvider === 'mega'
-        ? 'MEGA encontró un fallo interno al comunicarse con su motor de IA. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId
-        : 'El proveedor seleccionado no pudo completar la solicitud. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId
+      error: nanoBananaBlocked
+        ? 'Las imágenes reales de Nano Banana aún no están habilitadas en el backend. No se mostraron miniaturas falsas ni se aplicaron cambios.'
+        : (selectedProvider === 'mega'
+          ? 'MEGA encontró un fallo interno al comunicarse con su motor de IA. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId
+          : 'El proveedor seleccionado no pudo completar la solicitud. No se aplicaron cambios. Código de diagnóstico: ' + diagnosticId)
     });
   } finally {
     clearTimeout(timeout);
