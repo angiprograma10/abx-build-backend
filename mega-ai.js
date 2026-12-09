@@ -144,10 +144,10 @@ const MEGA_TIERS = Object.freeze({
     note: 'Calidad profesional de base: construcciones cuidadas, scripts completos y UI coherente.',
     maxTasks: 3,
     maxActions: 24,
-    directorTokens: 3200,
-    specialistTokens: 7800,
+    directorTokens: 2500,
+    specialistTokens: 6800,
     qaPasses: 1,
-    qaTokens: 5600,
+    qaTokens: 4700,
     instruction: 'PERFIL LITE — RAZONAMIENTO PRECISO Y EFICIENTE. Conserva la calidad profesional sin inflar tareas simples. Primero clasifica la intención y extrae los requisitos/no-requisitos; después elige la implementación mínima completa y fija sus dependencias. Conserva el proyecto existente, respeta los contratos del plugin y usa el especialista correcto. Antes de entregar, ejecuta una auditoría crítica de fidelidad, referencias, geometría/código/UI según corresponda. Prioriza corregir un defecto real sobre añadir más contenido. No inventes extras ni reduzcas cobertura para ahorrar tokens.'
   }),
   'mega-lite-2': Object.freeze({
@@ -159,10 +159,10 @@ const MEGA_TIERS = Object.freeze({
     note: 'Nivel avanzado gratuito: planificación multidisciplinaria, integración y doble control técnico.',
     maxTasks: 4,
     maxActions: 32,
-    directorTokens: 4200,
-    specialistTokens: 9500,
-    qaPasses: 2,
-    qaTokens: 6800,
+    directorTokens: 3300,
+    specialistTokens: 8200,
+    qaPasses: 1,
+    qaTokens: 5800,
     instruction: 'PERFIL LITE 2.0 — RAZONAMIENTO DE INGENIERÍA. Crea un registro R1..Rn con criterios de aceptación y una lista explícita de cosas que no deben cambiar. Define contratos de datos/rutas antes de delegar y compara alternativas cuando haya una decisión técnica relevante; elige la más simple que satisfaga seguridad, rendimiento y mantenimiento. Coordina hasta cuatro especialistas según dependencias reales. Ejecuta dos revisiones independientes: (1) corrección técnica, seguridad, ciclo de vida, referencias y límites; (2) fidelidad, experiencia, adaptación UI y coherencia visual. Corrige solo defectos demostrables y conserva intacto lo que no pertenece al alcance.'
   }),
   'mega-lite-3-5': Object.freeze({
@@ -734,6 +734,28 @@ function normalizeHistory(history) {
     return content ? { role, content: content.slice(0, 4000) } : null;
   }).filter(Boolean);
 }
+
+function normalizeTierHistory(history, tierId) {
+  const base = normalizeHistory(history);
+  if (tierId !== 'mega-lite' && tierId !== 'mega-lite-2') return base;
+  const maxEntries = tierId === 'mega-lite' ? 7 : 9;
+  const perMessageLimit = tierId === 'mega-lite' ? 2200 : 2800;
+  const totalLimit = tierId === 'mega-lite' ? 12500 : 19000;
+  const recent = base.slice(-maxEntries).map(item => ({
+    role: item.role,
+    content: item.content.slice(-perMessageLimit)
+  }));
+  let used = 0;
+  const compact = [];
+  for (let index = recent.length - 1; index >= 0; index--) {
+    const item = recent[index];
+    if (used + item.content.length > totalLimit) break;
+    compact.unshift(item);
+    used += item.content.length;
+  }
+  return compact;
+}
+
 
 const MEGA_DEVELOPER_PERSONA = [
   'PERSONALIDAD Y CONVERSACIÓN: compórtate como un desarrollador experimentado de Roblox Studio que trabaja junto al usuario, no como un chatbot corporativo ni un bot que recita reglas.',
@@ -1487,18 +1509,24 @@ function isComplexGeometryRequest(message) {
   return explicitCreation || (requestedObject && !editIntent);
 }
 
-function getConfiguredQaPasses({ fastSpecialist, newGameCreation, integratedProgression, tier, isDirector, actionCount }) {
-  // Every tier receives at least its configured quality gate, including the fast lane.
-  // Complex geometry can still schedule targeted repair passes independently.
+function getConfiguredQaPasses({ fastSpecialist, newGameCreation, integratedProgression, tier, isDirector, actionCount, message = '' }) {
+  // Lite uses deterministic schema/geometry checks for routine one-domain jobs.
+  // High-impact changes still receive one independent model review.
+  if (fastSpecialist && tier && tier.id === 'mega-lite') {
+    const highImpact = /datastore|remoteevent|remotefunction|leaderstats|compra|compras|monedas|coins?|recompensa|admin|permisos|teleport|teletransporte|guardar datos/i.test(String(message));
+    return highImpact ? 1 : 0;
+  }
+  // Lite 2.0 keeps one complete adversarial review; the former second pass
+  // repeated the same contract checks and added latency/quota pressure.
   if (fastSpecialist || newGameCreation || integratedProgression) {
-    return tier ? Math.min(2, tier.qaPasses) : (
+    return tier ? Math.min(1, tier.qaPasses) : (
       newGameCreation || integratedProgression ||
       (fastSpecialist && ['mega-build', 'mega-ui', 'mega-gameplay'].includes(fastSpecialist))
         ? 1
         : 0
     );
   }
-  return tier ? Math.min(2, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
+  return tier ? Math.min(1, tier.qaPasses) : (isDirector && actionCount ? 1 : 0);
 }
 
 function analyzeActionGeometry(actions, message) {
@@ -1791,9 +1819,14 @@ async function generateMegaResponse({
     try { onProgress({ stage, message, agents, updatedAt: new Date().toISOString() }); } catch (_error) {}
   };
   publishProgress('planning', 'MEGA DIRECTOR está organizando los requisitos.');
-  const normalizedHistory = normalizeHistory(history);
-  const changeMode = classifyChangeMode(message);
   const tier = getMegaTier(selectedModel);
+  const normalizedHistory = normalizeTierHistory(history, tier && tier.id);
+  const changeMode = classifyChangeMode(message);
+  const tierContextLimit = tier && tier.id === 'mega-lite' ? 8500 :
+    tier && tier.id === 'mega-lite-2' ? 12000 : 22000;
+  const boundedProjectContext = tier && typeof projectContext === 'string'
+    ? projectContext.slice(-tierContextLimit)
+    : projectContext;
   const newGameCreation = isNewGameCreationRequest(message);
   const integratedProgression = isIntegratedProgressionRequest(message);
   const requiredSpecialists = inferRequiredSpecialists(message);
@@ -1818,7 +1851,11 @@ async function generateMegaResponse({
       '. Prioriza una entrega completa y concreta, con explicaciones breves. Todas las especialidades MEGA están disponibles internamente; selecciona solo las que realmente aporten. Exige criterios de aceptación verificables, conserva un contrato compartido de nombres y rutas, y revisa la coherencia antes de devolver el resultado.' +
       (newGameCreation ? '\nEn esta creación de juego puedes coordinar hasta cuatro especialistas y 16 acciones para entregar el ciclo funcional con su HUD; no lo reduzcas a un único script.' : '') +
       (integratedProgression ? '\nEn este sistema de progreso/economía coordina como mínimo GAMEPLAY, SCRIPTING y UI, con al menos 3 especialistas y 16 acciones disponibles incluso en los niveles Lite. No lo envíes al carril rápido de un solo especialista.' : '')
-    : systemInstruction) + '\n\n' + MEGA_PROFESSIONAL_BASELINE + '\n\n' + MEGA_CHANGE_MODE_RULES + '\n\n' + changeModeDirective(changeMode);
+    : systemInstruction) +
+    (tier && (tier.id === 'mega-lite' || tier.id === 'mega-lite-2')
+      ? '\n\nPROTOCOLO DE EFICIENCIA ' + tier.name.toUpperCase() + ': usa el historial y contexto compactados; evita repetir hechos ya fijados. Devuelve JSON estricto y conciso. Usa acciones agrupadas del plugin para reducir overhead, pero no omitas requisitos ni dependencias. Una tarea simple de un solo dominio debe resolverse en una pasada. En trabajos multidominio conserva el plan y el control final, agrupando por especialidad. No añadas texto decorativo ni detalles fuera de la petición.'
+      : '') +
+    '\n\n' + MEGA_PROFESSIONAL_BASELINE + '\n\n' + MEGA_CHANGE_MODE_RULES + '\n\n' + changeModeDirective(changeMode);
 
   let tasks;
   let projectBrief = '';
@@ -1836,7 +1873,7 @@ async function generateMegaResponse({
         role: 'user',
         content: 'Analiza esta solicitud como director técnico de un equipo Roblox. ' +
           'No generes acciones todavía. Devuelve SOLO JSON con {"reply":"...","projectBrief":"...","tasks":[{"specialist":"mega-build","task":"objetivo, entregables y criterios de aceptación","dependsOn":[]}]}.' +
-          (projectContext ? '\n\n' + projectContext : '') +
+          (boundedProjectContext ? '\n\n' + boundedProjectContext : '') +
           '\n\nPETICIÓN:\n' + message +
           '\n\nMODO:\n' + (buildMode === 'full-game'
             ? 'Juego completo: reúne las especialidades necesarias para un MVP coherente.'
@@ -1937,11 +1974,11 @@ async function generateMegaResponse({
         actions: result.actions
       }));
       const context = [
-        projectContext,
+        boundedProjectContext,
         projectBrief ? 'RESUMEN DEL DIRECTOR:\n' + projectBrief : '',
         'TAREA ASIGNADA A ' + task.specialist.toUpperCase() + ':\n' + task.task,
         task.dependsOn.length ? 'DEPENDENCIAS DECLARADAS: ' + task.dependsOn.join(', ') : '',
-        previousContext.length ? 'ENTREGAS ANTERIORES DE OTROS ESPECIALISTAS:\n' + JSON.stringify(previousContext).slice(0, 10000) : '',
+        previousContext.length ? 'ENTREGAS ANTERIORES DE OTROS ESPECIALISTAS:\n' + JSON.stringify(previousContext).slice(0, tier && tier.id === 'mega-lite' ? 5000 : tier && tier.id === 'mega-lite-2' ? 7000 : 10000) : '',
         'PROTOCOLO DE ENTREGA: convierte cada requisito asignado en acciones reales. Comprueba entradas, salidas, dependencias, nombres y rutas. En 3D verifica escala, apoyos, alineación y espacios libres; en UI verifica jerarquía, márgenes, contraste y estados; en Luau verifica APIs, contexto, validación, eventos y ciclo de vida. BLOQUEO DE ALCANCE: implementa solo requisitos explícitos y soporte mínimo indispensable; no inventes extras. No cambies el comportamiento normal del jugador si no se pidió. Conserva exactamente los nombres y rutas compartidos.'
       ].filter(Boolean).join('\n\n');
 
@@ -2018,11 +2055,11 @@ async function generateMegaResponse({
   }
   publishProgress('review', 'MEGA QA está auditando la integración, los requisitos y la geometría.', progressAgents);
   const reviewContext = [
-    projectContext,
+    boundedProjectContext,
     projectBrief ? 'RESUMEN DEL PROYECTO:\n' + projectBrief : '',
     'ESPECIALISTAS OBLIGATORIOS IDENTIFICADOS: ' + requiredSpecialists.join(', '),
     'TAREAS ASIGNADAS POR EL DIRECTOR: ' + JSON.stringify(tasks),
-    'ENTREGAS DE ESPECIALISTAS:\n' + JSON.stringify(results).slice(0, 22000),
+    'ENTREGAS DE ESPECIALISTAS:\n' + JSON.stringify(results).slice(0, tier && tier.id === 'mega-lite' ? 12000 : tier && tier.id === 'mega-lite-2' ? 16000 : 22000),
     'Petición original: ' + message
   ].filter(Boolean).join('\n\n');
 
@@ -2045,7 +2082,8 @@ async function generateMegaResponse({
     integratedProgression,
     tier,
     isDirector,
-    actionCount: combinedActions.length
+    actionCount: combinedActions.length,
+    message
   });
   const geometryRepairPasses = geometryDefects ? 2 : 0;
   let qaPasses = Math.max(configuredQaPasses, geometryRepairPasses);
@@ -2147,6 +2185,8 @@ module.exports = {
   getMegaCatalog,
   getMegaStatus,
   getBootstrapModelCandidates,
+  normalizeTierHistory,
+  getConfiguredQaPasses,
   inferFastSpecialist,
   isIntegratedProgressionRequest,
   buildIntegratedProgressionTasks,
