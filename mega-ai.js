@@ -1065,7 +1065,7 @@ async function callGradioSpace({ endpoint, headers, workingMessages, temperature
   return parseGradioCompletionEvent(stream);
 }
 
-async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default', forceProvider = '' }) {
+async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default', forceProvider = '', visualImageBase64 = '' }) {
   const endpoint = forceProvider === 'gemini' ? '' : getMegaEndpoint();
   const model = endpoint
     ? getRoleModel(roleId)
@@ -1110,6 +1110,21 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
             role: item.role === 'assistant' ? 'model' : 'user',
             parts: [{ text: item.content }]
           }));
+        const safeVisualImage = typeof visualImageBase64 === 'string' &&
+          visualImageBase64.length >= 1000 && visualImageBase64.length <= 900000 &&
+          /^[A-Za-z0-9+/]+={0,2}$/.test(visualImageBase64)
+          ? visualImageBase64 : '';
+        if (safeVisualImage) {
+          const lastUserMessage = [...contents].reverse().find(item => item.role === 'user');
+          if (lastUserMessage) {
+            lastUserMessage.parts.push({
+              inline_data: { mime_type: 'image/png', data: safeVisualImage }
+            });
+          }
+        }
+        const visualEvidenceInstruction = safeVisualImage
+          ? '\\n\\nEVIDENCIA VISUAL: se adjunta una captura PNG reciente del viewport 3D de Roblox Studio (sin UI). Úsala para comprobar apariencia, escala relativa, distribución y alineación visibles. Puede no reflejar cambios posteriores a la captura; no deduzcas scripts, propiedades internas, funcionamiento o contenido fuera del encuadre a partir de ella.'
+          : '';
 
         // Prefer the model that already succeeded in this specialist call.
         const orderedModels = activeModel
@@ -1150,7 +1165,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
                     'x-goog-api-key': apiKey
                   },
                   body: JSON.stringify({
-                    systemInstruction: { parts: [{ text: systemText }] },
+                    systemInstruction: { parts: [{ text: systemText + visualEvidenceInstruction }] },
                     contents,
                     generationConfig: {
                       responseMimeType: 'application/json',
@@ -1734,7 +1749,7 @@ function isVisualDesignRequest(message) {
   return visualNoun.test(text) || visualAction.test(text);
 }
 
-async function generateMegaDesignOptions({ selectedModel, message, history = [], signal }) {
+async function generateMegaDesignOptions({ selectedModel, message, history = [], signal, visualImageBase64 = '' }) {
   const tier = getMegaTier(selectedModel);
   const roleId = /\b(interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)\b/i.test(message)
     ? 'mega-ui'
@@ -1762,7 +1777,8 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     signal,
     maxTokens: tier ? Math.min(3600, Math.max(2200, tier.directorTokens)) : 2600,
     temperature: 0.35,
-    tierId: tier ? tier.id : 'default'
+    tierId: tier ? tier.id : 'default',
+    visualImageBase64
   });
   const rawOptions = Array.isArray(generated.parsed.designOptions) ? generated.parsed.designOptions : [];
   const safeOptions = rawOptions.slice(0, 3).map((item, index) => {
@@ -1815,7 +1831,8 @@ async function generateMegaResponse({
   systemInstruction,
   signal,
   maxActions = 30,
-  onProgress = () => {}
+  onProgress = () => {},
+  visualImageBase64 = ''
 }) {
   const publishProgress = (stage, message, agents = []) => {
     try { onProgress({ stage, message, agents, updatedAt: new Date().toISOString() }); } catch (_error) {}
@@ -1894,7 +1911,8 @@ async function generateMegaResponse({
       signal,
       maxTokens: tier ? tier.directorTokens : 1800,
       temperature: 0.1,
-      tierId: tier ? tier.id : 'default'
+      tierId: tier ? tier.id : 'default',
+      visualImageBase64
     });
     const plan = planned.parsed;
     projectBrief = typeof plan.projectBrief === 'string' ? plan.projectBrief.slice(0, 3800) : '';
@@ -1994,7 +2012,8 @@ async function generateMegaResponse({
           ? Math.max(tier ? tier.specialistTokens : 5000, 10000)
           : (tier ? tier.specialistTokens : 5000),
         temperature: 0.12,
-        tierId: tier ? tier.id : 'default'
+        tierId: tier ? tier.id : 'default',
+        visualImageBase64: !isDirector && task.index === 0 ? visualImageBase64 : ''
       });
       return {
         index: task.index,
