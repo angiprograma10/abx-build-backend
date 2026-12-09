@@ -2866,7 +2866,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
   const latestStudioCapture = session.captureOwnerClientId === clientId
     ? liveCaptures.get(code)
     : null;
-  const visualImageBase64 = latestStudioCapture &&
+  let visualImageBase64 = latestStudioCapture &&
     Date.now() - latestStudioCapture.capturedAt <= 60000 &&
     typeof latestStudioCapture.imageBase64 === 'string' &&
     latestStudioCapture.imageBase64.length <= MAX_CAPTURE_BASE64_LENGTH
@@ -2958,11 +2958,18 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     const palette = Array.isArray(selectedDesignInput.palette)
       ? selectedDesignInput.palette.slice(0, 3).filter(color => typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color))
       : [];
+    const selectedImage = selectedDesignInput.imageBase64;
+    const selectedImageMime = cleanText(selectedDesignInput.imageMimeType, 40).toLowerCase();
+    if (typeof selectedImage === 'string' && selectedImage.length >= 1000 &&
+        selectedImage.length <= 1400000 && /^[A-Za-z0-9+/]+={0,2}$/.test(selectedImage) &&
+        ['image/png', 'image/jpeg', 'image/webp'].includes(selectedImageMime)) {
+      visualImageBase64 = selectedImage;
+    }
     effectiveMessage += '\n\n[DIRECCIÓN VISUAL SELECCIONADA POR EL USUARIO]\n' +
       'Título: ' + selectedTitle + '\nEstilo: ' + selectedStyle +
       '\nDescripción: ' + selectedDescription +
       (palette.length ? '\nPaleta: ' + palette.join(', ') : '') +
-      '\nImplementa esta dirección visual respetando la petición original. No añadas sistemas ajenos al alcance.';
+      '\nLa imagen adjunta de esta propuesta es la referencia visual prioritaria. Reproduce con máxima fidelidad su composición, silueta, proporciones, distribución, colores, materiales, iluminación y jerarquía visual usando las capacidades reales del plugin. No sustituyas el diseño por una interpretación genérica. Si alguna parte no puede reproducirse con el contrato disponible, conserva la mayor fidelidad posible y declara la limitación. No añadas sistemas ajenos al alcance.';
   }
 
   const controller = new AbortController();
