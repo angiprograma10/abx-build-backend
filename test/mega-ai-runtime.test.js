@@ -159,6 +159,8 @@ test('generates the three MEGA visual proposals without an undefined system inst
     'MEGA_HF_ALLOW_PAID',
     'MEGA_BOOTSTRAP_MODEL',
     'MEGA_BOOTSTRAP_FALLBACK_MODELS',
+    'MEGA_NANO_BANANA_ENABLED',
+    'MEGA_NANO_BANANA_MODEL',
     'GEMINI_API_KEY'
   ];
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
@@ -168,6 +170,8 @@ test('generates the three MEGA visual proposals without an undefined system inst
   process.env.GEMINI_API_KEY = 'temporary-test-key';
   process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-3.5-flash-lite';
   process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = '';
+  process.env.MEGA_NANO_BANANA_ENABLED = 'true';
+  process.env.MEGA_NANO_BANANA_MODEL = 'gemini-3.1-flash-lite-image';
   delete process.env.MEGA_INFERENCE_URL;
   delete process.env.MEGA_HF_ALLOW_PAID;
 
@@ -181,7 +185,19 @@ test('generates the three MEGA visual proposals without an undefined system inst
     ]
   };
   let capturedRequest = null;
-  global.fetch = async (_url, options) => {
+  let generatedImages = 0;
+  const fakeImage = Buffer.from('nano-banana-test-image'.repeat(120)).toString('base64');
+  global.fetch = async (url, options) => {
+    if (String(url).includes('gemini-3.1-flash-lite-image')) {
+      generatedImages += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: fakeImage } }] } }]
+        })
+      };
+    }
     capturedRequest = JSON.parse(options.body);
     return {
       ok: true,
@@ -201,6 +217,9 @@ test('generates the three MEGA visual proposals without an undefined system inst
     });
     assert.equal(result.designOptions.length, 3);
     assert.equal(result.designOptions[0].title, 'Minimalista');
+    assert.equal(generatedImages, 3);
+    assert.equal(result.imageProvider, 'google-nano-banana');
+    assert.equal(result.designOptions[0].imageBase64, fakeImage);
     assert.ok(capturedRequest);
     assert.match(capturedRequest.systemInstruction.parts[0].text, /MEGA PROFESSIONAL QUALITY ENGINE|ESTÁNDAR PROFESIONAL OBLIGATORIO/);
   } finally {
