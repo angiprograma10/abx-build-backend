@@ -2861,6 +2861,17 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
   if (!clientId) {
     return res.status(400).json({ ok: false, error: 'No pude identificar esta sesión del sitio. Recarga la página e inténtalo de nuevo.' });
   }
+  // A screenshot is inference input only when this same connected site session
+  // explicitly requested capture and the PNG is still recent and in memory.
+  const latestStudioCapture = session.captureOwnerClientId === clientId
+    ? liveCaptures.get(code)
+    : null;
+  const visualImageBase64 = latestStudioCapture &&
+    Date.now() - latestStudioCapture.capturedAt <= 60000 &&
+    typeof latestStudioCapture.imageBase64 === 'string' &&
+    latestStudioCapture.imageBase64.length <= MAX_CAPTURE_BASE64_LENGTH
+      ? latestStudioCapture.imageBase64
+      : '';
   const tokenState = usageFor(clientId);
 
   const message = cleanText(req.body?.message, CONFIG.maxMessageLength);
@@ -3001,7 +3012,8 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         selectedModel: model,
         message,
         history,
-        signal: controller.signal
+        signal: controller.signal,
+        visualImageBase64
       });
       updateChatProgress({ stage: 'design-options-ready', message: 'Las tres propuestas visuales están listas. Elige una para continuar.', agents: [
         { specialist: /(?:interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard)/i.test(message) ? 'mega-ui' : 'mega-build', status: 'completed', actionCount: 0 }
@@ -3066,7 +3078,8 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         systemInstruction: effectiveSystemInstruction + '\n\n' + JSON_CONTRACT_INSTRUCTION,
         signal: controller.signal,
         maxActions: CONFIG.maxPlanActions,
-        onProgress: updateChatProgress
+        onProgress: updateChatProgress,
+        visualImageBase64
       };
       let megaResult = await generateMegaResponse({
         ...megaRequest,
