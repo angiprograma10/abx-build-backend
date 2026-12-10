@@ -452,7 +452,7 @@ test('MEGA chat uses one short Gemini request with minimal reasoning and no buil
       signal: undefined
     });
     assert.equal(calls, 1, 'a normal question should use exactly one model request');
-    assert.match(capturedUrl, /gemini-3\\.5-flash-lite:generateContent$/);
+    assert.match(capturedUrl, /gemini-3\.5-flash-lite:generateContent$/);
     assert.equal(capturedBody.generationConfig.thinkingConfig.thinkingLevel, 'MINIMAL');
     assert.ok(capturedBody.generationConfig.maxOutputTokens <= 480);
     assert.ok(capturedBody.systemInstruction.parts[0].text.length < 1500,
