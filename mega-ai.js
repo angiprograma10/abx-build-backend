@@ -505,12 +505,12 @@ function getGeminiRoleModel(roleId = '') {
     : role && role.env
       ? process.env[role.env] || process.env.GEMINI_MODEL || ''
       : process.env.GEMINI_MODEL || '';
-  return isFreeBootstrapModel(configured) ? configured : 'gemini-4-hydrogen';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.8-flash';
 }
 
 function getMegaBaseModel() {
   const configured = process.env.GEMINI_MODEL || '';
-  return isFreeBootstrapModel(configured) ? configured : 'gemini-4-hydrogen';
+  return isFreeBootstrapModel(configured) ? configured : 'gemini-3.8-flash';
 }
 
 function getMegaEndpoint() {
@@ -796,12 +796,13 @@ function specialistMessages(roleId, sharedSystemInstruction, message, context, h
 
 const preferredBootstrapModels = new Map();
 const bootstrapModelCooldowns = new Map();
+// These IDs are supported by the Gemini Developer API endpoint used below.
+// Gemini 4 Hydrogen is a Vertex AI model surface and must not be sent to
+// generativelanguage.googleapis.com with a Gemini Developer API key.
 const FREE_BOOTSTRAP_MODELS = Object.freeze([
-  'gemini-4-hydrogen',
-  'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
   'gemini-3.6-flash',
-  'gemini-3.1-flash-lite'
+  'gemini-3.5-flash-lite'
 ]);
 const FREE_BOOTSTRAP_MODEL_SET = new Set(FREE_BOOTSTRAP_MODELS);
 const PREFERRED_BOOTSTRAP_MODEL_TTL_MS = 5 * 60 * 1000;
@@ -815,15 +816,17 @@ function getBootstrapModelCandidates(tierId, roleModel = '') {
   const tierDefaults = {
     'mega-lite': {
       env: 'MEGA_LITE_MODEL',
-      models: [...FREE_BOOTSTRAP_MODELS]
+      // Prioritize the lighter free model for everyday one-specialist work.
+      models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']
     },
     'mega-lite-2': {
       env: 'MEGA_LITE_2_MODEL',
-      models: [...FREE_BOOTSTRAP_MODELS]
+      // Give the advanced free tier the strongest stable Gemini Developer API model first.
+      models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']
     },
     'mega-lite-3-5': {
       env: 'MEGA_LITE_3_5_MODEL',
-      models: [...FREE_BOOTSTRAP_MODELS]
+      models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']
     },
     'mega-go': {
       env: 'MEGA_GO_MODEL',
