@@ -336,7 +336,7 @@ test('built-in MEGA dataset contains only validated examples', () => {
 test('training retrieval extracts the task instead of the specialist instruction preamble', () => {
   const example = extractTrainingRow({
     contents: [
-      { role: 'user', parts: [{ text: 'Instrucciones del especialista MEGA: texto de referencia.\\n\\nSolicitud:\\nConstruye un faro costero alto con balcón y linterna de cristal.' }] },
+      { role: 'user', parts: [{ text: 'Instrucciones del especialista MEGA: texto de referencia.\n\nSolicitud:\nConstruye un faro costero alto con balcón y linterna de cristal.' }] },
       { role: 'model', parts: [{ text: JSON.stringify({
         reply: 'Faro costero.',
         actions: [{
