@@ -740,7 +740,7 @@ function normalizeChatIntentText(value) {
 
 function getInstantChatReply(message) {
   const text = normalizeChatIntentText(message).replace(/[¿¡]/g, '').trim();
-  if (/^(?:hola+|hey+|buenas(?: tardes| noches)?|buenos dias|que onda|que tal)[.!?\s]*$/.test(text)) {
+  if (/^(?:hola+|hey+|buenas(?: tardes| noches)?|buenos dias|que onda|que tal)(?:\s+mega)?[.!?\s]*$/.test(text)) {
     return '¡Hola! Aquí estoy. ¿Qué vamos a trabajar hoy en MEGA?';
   }
   if (/^(?:como estas|como te va|como va todo)[.!?\s]*$/.test(text)) {
@@ -1985,7 +1985,6 @@ async function generateMegaResponse({
       maxTokens: 360,
       temperature: 0.15,
       tierId: 'mega-lite',
-      forceProvider: 'gemini',
       fastMode: true
     });
     publishProgress('completed', 'MEGA CHAT respondió sin iniciar una tarea de Studio.', []);
