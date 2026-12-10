@@ -360,7 +360,7 @@ test('MEGA BUILD retrieves the most relevant lighthouse example', () => {
   const references = getRelevantExamples('mega-build', 'Construye un faro costero con torre, balcón y linterna de cristal.');
   assert.match(references, /Faro costero/i);
   assert.match(references, /22 piezas/);
-  assert.doesNotMatch(references, /Instrucciones del especialista MEGA/);
+  assert.doesNotMatch(references, /"root"\s*:/, 'examples are summarized, not injected as raw JSON action payloads');
 });
 
 test('MEGA UI retrieves the store reference without exposing raw script or button names', () => {
