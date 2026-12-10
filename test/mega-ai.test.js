@@ -600,7 +600,7 @@ test('runs a MEGA specialist through the temporary runtime when no GPU endpoint 
     });
     assert.equal(result.reply, 'Especialista listo');
     assert.equal(result.modelUsed, 'MEGA BUILD');
-    assert.ok(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'].some(model => captured.url.endsWith('/' + model + ':generateContent')));
+    assert.ok(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].some(model => captured.url.endsWith('/' + model + ':generateContent')));
     assert.equal(captured.options.headers['x-goog-api-key'], 'temporary-test-key');
     assert.equal(JSON.parse(captured.options.body).generationConfig.responseMimeType, 'application/json');
     assert.equal(result.agentTrace[0].model, 'MEGA_TEMPORARY_BASE');
