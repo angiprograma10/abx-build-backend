@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions } = require('../mega-ai');
+const { getRelevantExamples, getDatasetStats, extractTrainingRow, isValidAction } = require('../mega-examples');
 
 test('HF_TOKEN configures FLUX images only; MEGA text inference still requires Gemini or its own endpoint', () => {
   const keys = [
@@ -319,4 +320,73 @@ test('generates the three MEGA visual proposals without an undefined system inst
       else process.env[key] = previous[key];
     }
   }
+});
+
+
+test('built-in MEGA dataset contains only validated examples', () => {
+  assert.deepEqual(getDatasetStats(), {
+    'mega-build': 4,
+    'mega-ui': 2,
+    'mega-scripting': 0,
+    'mega-gameplay': 0,
+    'mega-fx': 0
+  });
+});
+
+test('training retrieval extracts the task instead of the specialist instruction preamble', () => {
+  const example = extractTrainingRow({
+    contents: [
+      { role: 'user', parts: [{ text: 'Instrucciones del especialista MEGA: texto de referencia.\\n\\nSolicitud:\\nConstruye un faro costero alto con balcón y linterna de cristal.' }] },
+      { role: 'model', parts: [{ text: JSON.stringify({
+        reply: 'Faro costero.',
+        actions: [{
+          type: 'CREATE_MODEL_BLUEPRINT',
+          objects: [{
+            name: 'Tower', shape: 'Cylinder',
+            size: [8, 16, 8], position: [0, 8, 0], rotation: [0, 0, 0]
+          }]
+        }]
+      }) }] }
+    ]
+  }, 'test:faro');
+
+  assert.ok(example);
+  assert.equal(example.request, 'Construye un faro costero alto con balcón y linterna de cristal.');
+  assert.equal(example.words.has('faro'), true);
+  assert.equal(example.words.has('instrucciones'), false);
+});
+
+test('MEGA BUILD retrieves the most relevant lighthouse example', () => {
+  const references = getRelevantExamples('mega-build', 'Construye un faro costero con torre, balcón y linterna de cristal.');
+  assert.match(references, /Faro costero/i);
+  assert.match(references, /22 piezas/);
+  assert.doesNotMatch(references, /Instrucciones del especialista MEGA/);
+});
+
+test('MEGA UI retrieves the store reference without exposing raw script or button names', () => {
+  const references = getRelevantExamples('mega-ui', 'Diseña una tienda con lista desplazable y botones de comprar.');
+  assert.match(references, /tienda/i);
+  assert.match(references, /CREATE_TREE/);
+  assert.doesNotMatch(references, /SpeedBuy/);
+});
+
+test('specialists without approved data do not receive fabricated few-shot examples', () => {
+  assert.equal(getRelevantExamples('mega-scripting', 'Crea un sistema de monedas.'), '');
+  assert.equal(getRelevantExamples('mega-gameplay', 'Crea un sistema de progresión.'), '');
+  assert.equal(getRelevantExamples('mega-fx', 'Agrega efectos de partículas.'), '');
+});
+
+test('training data rejects malformed geometry and accepts a valid UI tree', () => {
+  assert.equal(isValidAction({
+    type: 'CREATE_MODEL_BLUEPRINT',
+    objects: [{ name: 'BadPart', shape: 'Block', size: [4, 0, 2], position: [0, 1, 0] }]
+  }), false);
+  assert.equal(isValidAction({
+    type: 'CREATE_MODEL_BLUEPRINT',
+    objects: [{ name: 'GoodPart', shape: 'Block', size: [4, 2, 2], position: [0, 1, 0] }]
+  }), true);
+  assert.equal(isValidAction({
+    type: 'CREATE_TREE',
+    root: { name: 'Screen', className: 'ScreenGui', children: [] }
+  }), true);
 });
