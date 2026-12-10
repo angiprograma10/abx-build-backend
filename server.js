@@ -4,7 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
 const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, closeDatabase } = require('./database');
-const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest } = require('./mega-ai');
+const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest, getInstantChatReply } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext, sanitizeProjectSnapshot } = require('./agents/plugin-context');
 const { getFreeImageStatus } = require('./free-image-generation');
@@ -2952,6 +2952,34 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       error: 'MEGA GO y MEGA MAX requieren un plan de paga. La verificación de suscripciones todavía no está activada.'
     });
   }
+
+  // Fixed greetings/acknowledgements are handled locally: no provider call,
+  // no waiting for Render cold starts, quotas, or Gemini capacity.
+  const instantChatReply = selectedProvider === 'mega' ? getInstantChatReply(message) : '';
+  if (instantChatReply) {
+    const requestId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    session.chatProgress = {
+      requestId,
+      startedAt: now,
+      updatedAt: now,
+      stage: 'completed',
+      message: 'MEGA respondió instantáneamente.',
+      agents: []
+    };
+    return res.json({
+      ok: true,
+      requestId,
+      reply: instantChatReply,
+      action: null,
+      planCount: 0,
+      modelUsed: 'MEGA Instant',
+      providerUsed: 'mega-local-chat',
+      agents: [],
+      usage: tokenState
+    });
+  }
+
   const requestedTokenCost = ({ 'gemini-3.8-flash': 2, 'gemini-3.1-pro-preview': 3 })[model] || 0;
   if (tokenState.remaining < requestedTokenCost) {
     return res.status(429).json({
