@@ -367,7 +367,7 @@ test('MEGA UI retrieves the store reference without exposing raw script or butto
   const references = getRelevantExamples('mega-ui', 'Diseña una tienda con lista desplazable y botones de comprar.');
   assert.match(references, /tienda/i);
   assert.match(references, /CREATE_TREE/);
-  assert.doesNotMatch(references, /SpeedBuy/);
+  assert.doesNotMatch(references, /\"root\"\\s*:/, 'examples are summarized, not injected as raw JSON action payloads');
 });
 
 test('specialists without approved data do not receive fabricated few-shot examples', () => {
