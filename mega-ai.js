@@ -707,14 +707,15 @@ function addJsonRepairTurn(messages, raw, roleId, attempt) {
   ];
 }
 
-async function requestStructuredOutput({ messages, roleId, invoke }) {
+async function requestStructuredOutput({ messages, roleId, invoke, maxAttempts = 3 }) {
   let workingMessages = messages;
   let lastRaw = '';
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const boundedAttempts = Math.max(1, Math.min(3, Number(maxAttempts) || 3));
+  for (let attempt = 0; attempt < boundedAttempts; attempt++) {
     lastRaw = await invoke(workingMessages, attempt);
     const normalized = normalizeStructuredOutput(parseJsonContent(lastRaw), roleId);
     if (normalized) return normalized;
-    if (attempt < 2) workingMessages = addJsonRepairTurn(workingMessages, lastRaw, roleId, attempt);
+    if (attempt < boundedAttempts - 1) workingMessages = addJsonRepairTurn(workingMessages, lastRaw, roleId, attempt);
   }
 
   const error = new Error(
@@ -723,6 +724,55 @@ async function requestStructuredOutput({ messages, roleId, invoke }) {
   error.code = 'MEGA_OUTPUT_RETRY_EXHAUSTED';
   error.httpStatus = 502;
   throw error;
+}
+
+const QUICK_CHAT_SYSTEM_PROMPT = [
+  'Eres MEGA CHAT, el asistente conversacional de MEGA. Ayudas con Roblox y también con preguntas generales.',
+  'Responde en español natural, directo y breve. No conviertas una pregunta en una tarea de Roblox Studio.',
+  'En conversación normal, devuelve siempre actions:[] y no afirmes que cambiaste Studio.',
+  'Explica cómo hacer algo cuando te lo preguntan. Solo genera acciones si el usuario pide explícitamente construir, programar, modificar, corregir o reparar.',
+  'Devuelve únicamente JSON válido: {"reply":"respuesta natural","actions":[]}. Sin Markdown ni texto fuera del JSON.'
+].join('\n');
+
+function normalizeChatIntentText(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function getInstantChatReply(message) {
+  const text = normalizeChatIntentText(message).replace(/[¿¡]/g, '').trim();
+  if (/^(?:hola+|hey+|buenas(?: tardes| noches)?|buenos dias|que onda|que tal)[.!?\s]*$/.test(text)) {
+    return '¡Hola! Aquí estoy. ¿Qué vamos a trabajar hoy en MEGA?';
+  }
+  if (/^(?:como estas|como te va|como va todo)[.!?\s]*$/.test(text)) {
+    return '¡Todo listo por aquí! Estoy preparado para ayudarte con MEGA y tus proyectos de Roblox.';
+  }
+  if (/^(?:gracias|muchas gracias|te lo agradezco|perfecto gracias)[.!?\s]*$/.test(text)) {
+    return '¡De nada! Seguimos cuando quieras.';
+  }
+  if (/^(?:quien eres|que es mega)[.!?\s]*$/.test(text)) {
+    return 'Soy MEGA, tu asistente para conversar, resolver dudas y ayudarte a crear, programar y mejorar proyectos de Roblox Studio.';
+  }
+  if (/^(?:que puedes hacer|en que puedes ayudarme|para que sirves)[.!?\s]*$/.test(text)) {
+    return 'Puedo ayudarte a construir modelos y escenarios, crear interfaces, programar sistemas en Luau, diseñar mecánicas de juego y corregir proyectos de Roblox Studio.';
+  }
+  if (/^(?:estas ahi|sigues ahi|me escuchas)[.!?\s]*$/.test(text)) {
+    return 'Sí, aquí estoy. Dime qué necesitas y seguimos.';
+  }
+  return '';
+}
+
+function isConversationalRequest(message, buildMode = 'standard') {
+  if (buildMode === 'full-game') return false;
+  const text = normalizeChatIntentText(message);
+  if (!text) return true;
+  const questionPrefix = /^(?:que|como|por que|para que|cual|quien|donde|cuando|cuanto|explica\b|explicame\b|dime\b|me puedes explicar\b|me podrias explicar\b|what\b|how\b|why\b|which\b|who\b|where\b|when\b|tell me\b|explain\b)/;
+  if (questionPrefix.test(text)) return true;
+
+  const explicitAction = /\b(?:crea\w*|constru\w*|haz\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|arregla\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|elimina\w*|quita\w*|mueve\w*|pinta\w*|colorea\w*|optimiza\w*|actualiza\w*|configura\w*|recrea\w*|build\w*|create\w*|make\w*|write\w*|fix\w*|repair\w*|implement\w*|design\w*|generate\w*|develop\w*|add\w*)\b/;
+  const delegatedAction = /\b(?:puedes|podrias|me ayudas a|quiero que|necesito que)\b[\s\S]{0,100}\b(?:crear|construir|hacer|programar|implementar|agregar|anadir|modificar|corregir|reparar|arreglar|generar|disenar|desarrollar|escribir)\b/;
+  const requestedArtifact = /\b(?:quiero|necesito|dame)\s+(?:un|una|el|la)?\s*(?:script|sistema|modelo|casa|mapa|menu|interfaz|tienda|juego|obby|arbol|animal|boton|panel)\b/;
+  if (explicitAction.test(text) || delegatedAction.test(text) || requestedArtifact.test(text)) return false;
+  return true;
 }
 
 function normalizeHistory(history) {
@@ -847,8 +897,8 @@ function getBootstrapModelCandidates(tierId, roleModel = '') {
     roleModel ||
     process.env[profile.env] ||
     process.env.MEGA_BOOTSTRAP_MODEL ||
-    process.env.GEMINI_MODEL ||
-    profile.models[0]
+    profile.models[0] ||
+    process.env.GEMINI_MODEL
   ).trim();
   const primary = isFreeBootstrapModel(configuredPrimary) ? configuredPrimary : profile.models[0];
   const configuredFallbacks = String(process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS || '')
@@ -1069,7 +1119,7 @@ async function callGradioSpace({ endpoint, headers, workingMessages, temperature
   return parseGradioCompletionEvent(stream);
 }
 
-async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default', forceProvider = '', visualImageBase64 = '' }) {
+async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default', forceProvider = '', visualImageBase64 = '', fastMode = false }) {
   const endpoint = forceProvider === 'gemini' ? '' : getMegaEndpoint();
   const model = endpoint
     ? getRoleModel(roleId)
@@ -1094,7 +1144,12 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     const configuredRoleModel = roleId === 'qa'
     ? (process.env.MEGA_QA_MODEL || process.env.MEGA_DIRECTOR_MODEL || '')
     : (MEGA_ROLES[roleId] ? process.env[MEGA_ROLES[roleId].env] || '' : '');
-  const bootstrapCandidates = getBootstrapModelCandidates(tierId, configuredRoleModel);
+  const configuredQuickModel = isFreeBootstrapModel(process.env.MEGA_QUICK_CHAT_MODEL)
+    ? process.env.MEGA_QUICK_CHAT_MODEL
+    : 'gemini-3.5-flash-lite';
+  const bootstrapCandidates = fastMode
+    ? getBootstrapModelCandidates('mega-lite', configuredQuickModel)
+    : getBootstrapModelCandidates(tierId, configuredRoleModel);
     const models = bootstrapCandidates.models;
     let activeModel = '';
     let lastFailure = null;
@@ -1103,6 +1158,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     const parsed = await requestStructuredOutput({
       messages,
       roleId,
+      maxAttempts: fastMode ? 1 : 3,
       invoke: async (workingMessages, attempt) => {
         const systemText = workingMessages
           .filter(item => item && item.role === 'system' && typeof item.content === 'string')
@@ -1148,7 +1204,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
             continue;
           }
           if (cooldown) bootstrapModelCooldowns.delete(candidateModel);
-          const sameModelRetries = 1;
+          const sameModelRetries = fastMode ? 0 : 1;
           for (let retry = 0; retry <= sameModelRetries; retry++) {
             if (signal && signal.aborted) {
               const aborted = new Error('La solicitud fue cancelada.');
@@ -1172,9 +1228,16 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
                     systemInstruction: { parts: [{ text: systemText + visualEvidenceInstruction }] },
                     contents,
                     generationConfig: {
-                      // Gemini 3.6+ and later use model-managed sampling.
+                      // Keep the chat lane small; construction tasks retain their full budget.
                       responseMimeType: 'application/json',
-                      maxOutputTokens: Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75)))
+                      maxOutputTokens: fastMode
+                        ? Math.min(480, Math.max(180, maxTokens))
+                        : Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75))),
+                      ...(fastMode ? {
+                        thinkingConfig: {
+                          thinkingLevel: candidateModel === 'gemini-3.8-flash' ? 'LOW' : 'MINIMAL'
+                        }
+                      } : {})
                     }
                   })
                 }
@@ -1318,6 +1381,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     const parsed = await requestStructuredOutput({
       messages,
       roleId,
+      maxAttempts: fastMode ? 1 : 3,
       invoke: async (workingMessages, attempt) => {
         if (gradioSpace) {
           return callGradioSpace({
@@ -1888,6 +1952,58 @@ async function generateMegaResponse({
   };
   publishProgress('planning', 'MEGA DIRECTOR está organizando los requisitos.');
   const tier = getMegaTier(selectedModel);
+  const instantReply = getInstantChatReply(message);
+  if (instantReply) {
+    publishProgress('completed', 'MEGA respondió sin iniciar una tarea de Studio.', []);
+    return {
+      reply: instantReply,
+      actions: [],
+      modelUsed: 'MEGA Instant',
+      agentTrace: [],
+      inference: { providers: ['mega-local-chat'], usedTemporaryGeminiFallback: false }
+    };
+  }
+
+  if (isConversationalRequest(message, buildMode)) {
+    publishProgress('chat', 'MEGA CHAT está respondiendo a tu pregunta.', []);
+    const chatHistory = normalizeTierHistory(history, tier && tier.id)
+      .slice(-4)
+      .map(item => ({
+        role: item.role === 'model' ? 'assistant' : 'user',
+        content: item.content.slice(-900)
+      }));
+    const generated = await callMegaModel({
+      roleId: 'mega-chat',
+      messages: [
+        { role: 'system', content: QUICK_CHAT_SYSTEM_PROMPT },
+        ...chatHistory,
+        { role: 'user', content: message }
+      ],
+      signal,
+      maxTokens: 360,
+      temperature: 0.15,
+      tierId: 'mega-lite',
+      forceProvider: 'gemini',
+      fastMode: true
+    });
+    publishProgress('completed', 'MEGA CHAT respondió sin iniciar una tarea de Studio.', []);
+    return {
+      reply: generated.parsed.reply || 'Listo. ¿Qué más te gustaría saber?',
+      actions: [],
+      modelUsed: tier ? tier.name : 'MEGA CHAT',
+      agentTrace: [{
+        specialist: 'mega-chat',
+        model: generated.inferenceModel || generated.model,
+        provider: generated.provider || 'gemini-temporary-fallback',
+        actionCount: 0
+      }],
+      inference: {
+        providers: [generated.provider || 'gemini-temporary-fallback'],
+        usedTemporaryGeminiFallback: true
+      }
+    };
+  }
+
   const normalizedHistory = normalizeTierHistory(history, tier && tier.id);
   const changeMode = classifyChangeMode(message);
   const tierContextLimit = tier && tier.id === 'mega-lite' ? 8500 :
@@ -1906,8 +2022,8 @@ async function generateMegaResponse({
   // to the Director; the chosen model is a quality preference, not a role lock.
   const isDirector = selectedModel === 'mega-director' ||
     buildMode === 'full-game' ||
-    multiDomainRequest ||
-    (Boolean(tier) && !fastSpecialist);
+    newGameCreation ||
+    (Boolean(tier) && !fastSpecialist && !multiDomainRequest);
   const actionLimit = tier ? Math.min(maxActions, Math.max(tier.maxActions, (newGameCreation || integratedProgression) ? 16 : tier.maxActions)) : maxActions;
   const taskLimit = Math.min(5, tier
     ? Math.max(tier.maxTasks, newGameCreation ? 4 : 0, integratedProgression ? 3 : 0, requiredSpecialists.length)
@@ -1987,6 +2103,10 @@ async function generateMegaResponse({
       // every detected discipline while keeping the Director's richer task text.
       tasks = buildRequiredSpecialistTasks(requiredSpecialists, tasks);
     }
+  } else if (tier && multiDomainRequest && !newGameCreation) {
+    // Known specialist coverage is deterministic; skip the Director round trip
+    // for cross-domain edits while preserving each specialist's dependencies.
+    tasks = buildRequiredSpecialistTasks(requiredSpecialists, []);
   } else if (Object.prototype.hasOwnProperty.call(MEGA_ROLES, selectedModel)) {
     tasks = [{ specialist: selectedModel, task: message, dependsOn: [] }];
   } else {
@@ -2259,6 +2379,8 @@ module.exports = {
   getConfiguredQaPasses,
   inferFastSpecialist,
   isIntegratedProgressionRequest,
+  getInstantChatReply,
+  isConversationalRequest,
   buildIntegratedProgressionTasks,
   inferRequiredSpecialists,
   buildRequiredSpecialistTasks,
