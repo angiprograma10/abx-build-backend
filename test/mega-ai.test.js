@@ -384,7 +384,7 @@ test('switches model when one Gemini model has exhausted quota', async () => {
     assert.equal(result.reply, 'Resuelto con respaldo de cuota');
     assert.equal(calls.length, 2);
     assert.match(calls[0], /gemini-3.5-flash-lite/);
-    assert.match(calls[1], /gemini-3.1-flash-lite/);
+    assert.match(calls[1], /gemini-3.6-flash/);
   } finally {
     global.fetch = oldFetch;
     for (const [key,value] of Object.entries({
@@ -441,7 +441,7 @@ test('sanitizes final quota and overload errors instead of surfacing provider te
         return true;
       }
     );
-    assert.equal(calls, 5);
+    assert.equal(calls, 3, 'only the three approved free Gemini Developer API models should be attempted');
   } finally {
     global.fetch = oldFetch;
     for (const [key,value] of Object.entries({
