@@ -351,7 +351,7 @@ test('switches model when one Gemini model has exhausted quota', async () => {
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
   process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-3.5-flash-lite';
-  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-3.1-flash-lite';
+  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-3.6-flash';
   process.env.MEGA_RETRY_BASE_MS = '0';
   const calls = [];
   global.fetch = async url => {
