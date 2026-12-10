@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions } = require('../mega-ai');
+const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions, getInstantChatReply, isConversationalRequest } = require('../mega-ai');
 const { getRelevantExamples, getDatasetStats, extractTrainingRow, isValidAction } = require('../mega-examples');
 
 test('HF_TOKEN configures FLUX images only; MEGA text inference still requires Gemini or its own endpoint', () => {
@@ -389,4 +389,82 @@ test('training data rejects malformed geometry and accepts a valid UI tree', () 
     type: 'CREATE_TREE',
     root: { name: 'Screen', className: 'ScreenGui', children: [] }
   }), true);
+});
+
+
+test('MEGA separates conversation from explicit Roblox Studio work', () => {
+  assert.ok(getInstantChatReply('Hola'));
+  assert.ok(getInstantChatReply('¿Cómo estás?'));
+  assert.equal(getInstantChatReply('¿Qué tal el clima?'), '');
+  assert.equal(isConversationalRequest('¿Qué es un RemoteEvent?'), true);
+  assert.equal(isConversationalRequest('¿Cómo creo una tienda en Roblox?'), true);
+  assert.equal(isConversationalRequest('Explícame cómo funciona un script.'), true);
+  assert.equal(isConversationalRequest('Crea una tienda en Roblox.'), false);
+  assert.equal(isConversationalRequest('Puedes crear un sistema de monedas?'), false);
+  assert.equal(isConversationalRequest('Necesito un script de monedas.'), false);
+  assert.equal(isConversationalRequest('Crea el juego completo.', 'full-game'), false);
+});
+
+test('MEGA chat uses one short Gemini request with minimal reasoning and no build context', async () => {
+  const keys = [
+    'MEGA_INFERENCE_URL', 'MEGA_INFERENCE_MODE', 'MEGA_ALLOW_GEMINI_FALLBACK',
+    'GEMINI_API_KEY', 'MEGA_QUICK_CHAT_MODEL', 'MEGA_BOOTSTRAP_MODEL',
+    'MEGA_BOOTSTRAP_FALLBACK_MODELS', 'GEMINI_MODEL'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  process.env.MEGA_INFERENCE_MODE = 'gemini-bootstrap';
+  process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'true';
+  process.env.GEMINI_API_KEY = 'temporary-test-key';
+  process.env.MEGA_QUICK_CHAT_MODEL = 'gemini-3.5-flash-lite';
+  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = '';
+  delete process.env.MEGA_INFERENCE_URL;
+  delete process.env.MEGA_BOOTSTRAP_MODEL;
+  delete process.env.GEMINI_MODEL;
+
+  let calls = 0;
+  let capturedUrl = '';
+  let capturedBody = null;
+  global.fetch = async (url, options = {}) => {
+    calls++;
+    capturedUrl = String(url);
+    capturedBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      candidates: [{
+        content: { parts: [{ text: JSON.stringify({
+          reply: 'RemoteEvent permite comunicar cliente y servidor.',
+          actions: []
+        }) }] }
+      }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    const result = await generateMegaResponse({
+      selectedModel: 'mega-lite',
+      message: '¿Qué es un RemoteEvent?',
+      history: Array.from({ length: 12 }, (_, index) => ({
+        role: index % 2 ? 'model' : 'user',
+        parts: [{ text: 'historial-' + index }]
+      })),
+      buildMode: 'standard',
+      systemInstruction: 'INSTRUCCIÓN GENERAL DE CONSTRUCCIÓN '.repeat(250),
+      signal: undefined
+    });
+    assert.equal(calls, 1, 'a normal question should use exactly one model request');
+    assert.match(capturedUrl, /gemini-3\\.5-flash-lite:generateContent$/);
+    assert.equal(capturedBody.generationConfig.thinkingConfig.thinkingLevel, 'MINIMAL');
+    assert.ok(capturedBody.generationConfig.maxOutputTokens <= 480);
+    assert.ok(capturedBody.systemInstruction.parts[0].text.length < 1500,
+      'chat must not receive the full construction prompt');
+    assert.equal(result.reply, 'RemoteEvent permite comunicar cliente y servidor.');
+    assert.deepEqual(result.actions, []);
+    assert.equal(result.agentTrace[0].specialist, 'mega-chat');
+  } finally {
+    global.fetch = oldFetch;
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
 });
