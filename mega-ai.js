@@ -1150,7 +1150,15 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     ? process.env.MEGA_QUICK_CHAT_MODEL
     : 'gemini-3.5-flash-lite';
   const bootstrapCandidates = fastMode
-    ? getBootstrapModelCandidates('mega-lite', configuredQuickModel)
+    ? (() => {
+        const pool = getBootstrapModelCandidates('mega-lite', configuredQuickModel);
+        // Keep the quick-chat primary first even if a previous build request
+        // cached a different preferred Gemini model for the MEGA Lite tier.
+        return {
+          ...pool,
+          models: [configuredQuickModel, ...pool.models.filter(candidate => candidate !== configuredQuickModel)]
+        };
+      })()
     : getBootstrapModelCandidates(tierId, configuredRoleModel);
     const models = bootstrapCandidates.models;
     let activeModel = '';
