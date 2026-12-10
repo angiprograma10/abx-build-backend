@@ -767,6 +767,8 @@ function isConversationalRequest(message, buildMode = 'standard') {
   if (!text) return true;
   const questionPrefix = /^(?:que|como|por que|para que|cual|quien|donde|cuando|cuanto|explica\b|explicame\b|dime\b|me puedes explicar\b|me podrias explicar\b|what\b|how\b|why\b|which\b|who\b|where\b|when\b|tell me\b|explain\b)/;
   if (questionPrefix.test(text)) return true;
+  const implicitRewardRequest = /\b(?:por cada|cada vez que|cuando)\b[\s\S]{0,120}\b(?:gana|recibe|suma|obtiene|agrega|anade|pierde|otorga)\b[\s\S]{0,80}\b(?:coins?|monedas?|puntos?)\b/;
+  if (implicitRewardRequest.test(text)) return false;
 
   const explicitAction = /\b(?:crea\w*|constru\w*|haz\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|arregla\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|elimina\w*|quita\w*|mueve\w*|pinta\w*|colorea\w*|optimiza\w*|actualiza\w*|configura\w*|recrea\w*|build\w*|create\w*|make\w*|write\w*|fix\w*|repair\w*|implement\w*|design\w*|generate\w*|develop\w*|add\w*)\b/;
   const delegatedAction = /\b(?:puedes|podrias|me ayudas a|quiero que|necesito que)\b[\s\S]{0,100}\b(?:crear|construir|hacer|programar|implementar|agregar|anadir|modificar|corregir|reparar|arreglar|generar|disenar|desarrollar|escribir)\b/;
@@ -2018,12 +2020,14 @@ async function generateMegaResponse({
   const fastSpecialist = tier && buildMode !== 'full-game' && !multiDomainRequest
     ? inferFastSpecialist(message)
     : '';
-  // Even a specialist-selected MEGA model must hand cross-discipline requests
-  // to the Director; the chosen model is a quality preference, not a role lock.
+  // New cross-domain creations still use the Director. Existing-project edits
+  // can use the deterministic dependency graph to avoid a redundant planning call.
+  const crossDomainEdit = multiDomainRequest && !newGameCreation &&
+    (changeMode === 'EDIT' || changeMode === 'REPAIR');
   const isDirector = selectedModel === 'mega-director' ||
     buildMode === 'full-game' ||
     newGameCreation ||
-    (Boolean(tier) && !fastSpecialist && !multiDomainRequest);
+    (Boolean(tier) && !fastSpecialist && !crossDomainEdit);
   const actionLimit = tier ? Math.min(maxActions, Math.max(tier.maxActions, (newGameCreation || integratedProgression) ? 16 : tier.maxActions)) : maxActions;
   const taskLimit = Math.min(5, tier
     ? Math.max(tier.maxTasks, newGameCreation ? 4 : 0, integratedProgression ? 3 : 0, requiredSpecialists.length)
@@ -2103,7 +2107,7 @@ async function generateMegaResponse({
       // every detected discipline while keeping the Director's richer task text.
       tasks = buildRequiredSpecialistTasks(requiredSpecialists, tasks);
     }
-  } else if (tier && multiDomainRequest && !newGameCreation) {
+  } else if (tier && crossDomainEdit) {
     // Known specialist coverage is deterministic; skip the Director round trip
     // for cross-domain edits while preserving each specialist's dependencies.
     tasks = buildRequiredSpecialistTasks(requiredSpecialists, []);
