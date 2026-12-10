@@ -41,8 +41,10 @@ test('MEGA bootstrap candidates stay inside the free Gemini allowlist', () => {
     process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = 'gemini-3.8-flash;gemini-3.6-flash;gemini-pro-unknown';
     process.env.GEMINI_MODEL = 'gemini-3.8-flash';
     const result = getBootstrapModelCandidates('mega-lite-3-5');
-    assert.deepEqual(result.models, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
-    assert.ok(result.models.every(model => ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'].includes(model)));
+    assert.deepEqual(result.models, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    assert.ok(result.models.every(model => ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].includes(model)));
+    assert.equal(result.models.includes('gemini-4-hydrogen'), false,
+      'Vertex AI-only model routing must not enter the Gemini Developer API fallback pool');
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
@@ -56,9 +58,37 @@ test('MEGA bootstrap uses its safe default when no model is configured', () => {
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   try {
     for (const key of keys) delete process.env[key];
-    const result = getBootstrapModelCandidates('mega-lite');
-    assert.equal(result.models[0], 'gemini-4-hydrogen');
-    assert.deepEqual(result.models, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']);
+    const lite = getBootstrapModelCandidates('mega-lite');
+    const lite2 = getBootstrapModelCandidates('mega-lite-2');
+    assert.deepEqual(lite.models, ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']);
+    assert.deepEqual(lite2.models, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    assert.equal(lite.models.includes('gemini-4-hydrogen'), false);
+    assert.equal(lite2.models.includes('gemini-4-hydrogen'), false);
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+
+test('legacy Vertex-only model IDs are ignored by the Gemini Developer API runtime', () => {
+  const keys = ['MEGA_LITE_MODEL', 'MEGA_LITE_2_MODEL', 'MEGA_BOOTSTRAP_MODEL', 'GEMINI_MODEL'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    process.env.MEGA_LITE_MODEL = 'gemini-4-hydrogen';
+    process.env.MEGA_LITE_2_MODEL = 'gemini-4-hydrogen';
+    process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-4-hydrogen';
+    process.env.GEMINI_MODEL = 'gemini-4-hydrogen';
+    assert.deepEqual(
+      getBootstrapModelCandidates('mega-lite').models,
+      ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']
+    );
+    assert.deepEqual(
+      getBootstrapModelCandidates('mega-lite-2').models,
+      ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']
+    );
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
@@ -77,7 +107,7 @@ test('a specialist-specific free Gemini model takes precedence over the global d
     process.env.GEMINI_MODEL = 'gemini-3.8-flash';
     const result = getBootstrapModelCandidates('mega-lite-2', process.env.MEGA_BUILD_MODEL);
     assert.equal(result.models[0], 'gemini-3.5-flash-lite');
-    assert.ok(result.models.includes('gemini-3.8-flash'));
+    assert.deepEqual(result.models, ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash']);
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
