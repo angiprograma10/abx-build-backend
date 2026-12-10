@@ -121,3 +121,41 @@ test('Studio capture relay requires the feature, verifies owner, and serves only
   const unchanged = await unchangedResponse.json();
   assert.equal(unchanged.capture, null);
 });
+
+
+test('MEGA answers a simple greeting instantly without text inference configured', async t => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const code = String(10000 + crypto.randomInt(0, 90000));
+  const clientId = 'mega-instant-chat-client-0123';
+  const post = async (path, payload) => {
+    const response = await fetch(base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return { response, data: await response.json() };
+  };
+
+  const registered = await post('/register', { code });
+  assert.equal(registered.response.status, 200);
+  const connected = await post('/connect', { code });
+  assert.equal(connected.data.connected, true);
+
+  const result = await post('/chat', {
+    code,
+    clientId,
+    model: 'mega-lite',
+    message: 'Hola'
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.ok, true);
+  assert.equal(result.data.providerUsed, 'mega-local-chat');
+  assert.equal(result.data.planCount, 0);
+  assert.equal(result.data.action, null);
+  assert.match(result.data.reply, /Hola/i);
+  assert.equal(result.data.modelUsed, 'MEGA Instant');
+});
