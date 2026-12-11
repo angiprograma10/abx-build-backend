@@ -3273,7 +3273,8 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
           model,
           actionIndex: rejectedIndex,
           type: rejectedType,
-          fields: rejectedFields
+          fields: rejectedFields,
+          validationReason: describeActionValidationFailure(rejected)
         }));
 
         if (repairAttempts >= maxRepairAttempts) break;
