@@ -49,7 +49,7 @@ test('free FLUX fails closed when no Hugging Face token is configured', async ()
   }
 });
 
-test('free FLUX uses the ZeroGPU queue and retrieves the generated image', async () => {
+test('free FLUX uses the current Gradio call API and retrieves the generated image', async () => {
   const previous = process.env.HF_TOKEN;
   const previousLegacy = process.env.HUGGINGFACEHUB_API_TOKEN;
   const previousUrl = process.env.MEGA_FREE_IMAGE_SPACE_URL;
@@ -61,14 +61,11 @@ test('free FLUX uses the ZeroGPU queue and retrieves the generated image', async
   const calls = [];
   global.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options });
-    if (String(url).endsWith('/config')) {
-      return new Response(JSON.stringify({
-        dependencies: [{ id: 17, api_name: '/infer' }]
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-    if (String(url).endsWith('/gradio_api/queue/join')) {
+    if (String(url).endsWith('/gradio_api/call/infer')) {
       const body = JSON.parse(options.body);
-      assert.equal(body.fn_index, 17);
+      assert.equal(options.method, 'POST');
+      assert.equal(body.data[0], 'a stylized Roblox tree');
+      assert.equal(body.data[1], 123);
       assert.equal(body.data[3], 1024);
       assert.equal(body.data[4], 1024);
       assert.equal(body.data[5], 4);
@@ -76,17 +73,12 @@ test('free FLUX uses the ZeroGPU queue and retrieves the generated image', async
         status: 200, headers: { 'Content-Type': 'application/json' }
       });
     }
-    if (String(url).includes('/gradio_api/queue/data')) {
-      const payload = {
-        msg: 'process_completed',
-        output: {
-          data: [{
-            url: DEFAULT_SPACE_URL + '/gradio_api/file=tmp/test.png',
-            mime_type: 'image/png'
-          }, 123]
-        },
-        success: true
-      };
+    if (String(url).endsWith('/gradio_api/call/infer/test-event')) {
+      assert.equal(options.method, 'GET');
+      const payload = [{
+        url: DEFAULT_SPACE_URL + '/gradio_api/file=tmp/test.png',
+        mime_type: 'image/png'
+      }];
       return new Response('event: complete\ndata: ' + JSON.stringify(payload) + '\n\n', {
         status: 200, headers: { 'Content-Type': 'text/event-stream' }
       });
@@ -105,9 +97,10 @@ test('free FLUX uses the ZeroGPU queue and retrieves the generated image', async
     assert.equal(result.model, SPACE_MODEL_ID);
     assert.equal(result.mimeType, 'image/png');
     assert.equal(result.imageBase64, imageBytes.toString('base64'));
-    assert.equal(calls.filter(item => item.url.endsWith('/config')).length, 1);
-    assert.equal(calls.filter(item => item.url.endsWith('/gradio_api/queue/join')).length, 1);
-    assert.equal(calls.some(item => item.options.headers?.Authorization === 'Bearer test-hf-secret'), true);
+    assert.equal(calls.filter(item => item.url.endsWith('/gradio_api/call/infer')).length, 1);
+    assert.equal(calls.some(item => item.url.endsWith('/config')), false);
+    assert.equal(calls.some(item => item.url.includes('/gradio_api/queue/join')), false);
+    assert.equal(calls.every(item => item.options.headers?.Authorization === 'Bearer test-hf-secret'), true);
   } finally {
     global.fetch = oldFetch;
     if (previous === undefined) delete process.env.HF_TOKEN;
