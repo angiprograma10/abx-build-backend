@@ -193,3 +193,31 @@ test('validates plugin feature flags without accepting unknown capabilities', ()
     'NATIVE_STUD_SURFACES', 'STUD_UI_ACCENTS', 'QUEUE_AUTO_CONTINUE', 'RGB_COLOR_SUPPORT'
   ]);
 });
+
+test('normalizes AI blueprint null optionals, enum prefixes, object vectors and hex colors', () => {
+  const action = validateAction({
+    type: 'CREATE_MODEL_BLUEPRINT',
+    name: 'ModernHouse',
+    parent: null,
+    primaryPart: null,
+    pivot: null,
+    objects: [{
+      name: 'MainWall',
+      size: { x: 12, y: 8, z: 1 },
+      position: { X: 0, Y: 4, Z: -6 },
+      rotation: { x: 0, y: 0, z: 0 },
+      color: '#E9DCCB',
+      material: 'Enum.Material.Concrete',
+      shape: 'Enum.PartType.Block'
+    }]
+  });
+  assert.ok(action);
+  assert.equal(action.parent, undefined);
+  assert.equal(action.primaryPart, undefined);
+  assert.equal(action.pivot, undefined);
+  assert.deepEqual(action.objects[0].size, [12, 8, 1]);
+  assert.deepEqual(action.objects[0].position, [0, 4, -6]);
+  assert.deepEqual(action.objects[0].color, [233, 220, 203]);
+  assert.equal(action.objects[0].material, 'Concrete');
+  assert.equal(action.objects[0].shape, 'Block');
+});
