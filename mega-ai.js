@@ -1907,35 +1907,49 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     error.code = 'MEGA_DESIGN_OPTIONS_INVALID';
     throw error;
   }
-  // Three sequential image requests use only the free Hugging Face ZeroGPU
-  // quota. There is deliberately no paid-provider fallback.
-  for (let index = 0; index < safeOptions.length; index += 1) {
-    const option = safeOptions[index];
-    const image = await generateFreeImage({
-      signal,
-      prompt: [
-        'A high-quality, clean visual concept reference for a Roblox Studio build.',
-        'Show the complete subject clearly, preferably in a three-quarter view for 3D objects and environments. Use a simple neutral presentation background.',
-        'This is a precise build reference, not a poster, logo, collage, diagram, screenshot, or UI mockup unless the requested subject itself is a user interface.',
-        'Preserve the exact requested subject and constraints. Do not add unrelated objects, characters, decorations, signs, text, or gameplay features.',
-        'Original request: ' + String(message || '').slice(0, 2200),
-        'Selected concept: ' + option.title + '. Style: ' + option.style + '. Description: ' + option.description,
-        'Exact palette: ' + option.palette.join(', '),
-        'Make the silhouette, proportions, major shapes, material separation, colors and composition easy to inspect and reproduce using Roblox Parts and UI instances.',
-        'No text, lettering, watermark, labels, or interface chrome.'
-      ].join('\n\n')
-    });
-    option.imageBase64 = image.imageBase64;
-    option.imageMimeType = image.mimeType;
-    option.imageModel = image.model;
-    option.imageProvider = image.provider;
+  // FLUX image references are optional: a ZeroGPU/Space outage must never
+  // block the actual MEGA design plan. The website renders a local preview
+  // from the palette whenever imageBase64 is absent.
+  let imageGeneration = 'available';
+  try {
+    for (let index = 0; index < safeOptions.length; index += 1) {
+      const option = safeOptions[index];
+      const image = await generateFreeImage({
+        signal,
+        prompt: [
+          'A high-quality, clean visual concept reference for a Roblox Studio build.',
+          'Show the complete subject clearly, preferably in a three-quarter view for 3D objects and environments. Use a simple neutral presentation background.',
+          'This is a precise build reference, not a poster, logo, collage, diagram, screenshot, or UI mockup unless the requested subject itself is a user interface.',
+          'Preserve the exact requested subject and constraints. Do not add unrelated objects, characters, decorations, signs, text, or gameplay features.',
+          'Original request: ' + String(message || '').slice(0, 2200),
+          'Selected concept: ' + option.title + '. Style: ' + option.style + '. Description: ' + option.description,
+          'Exact palette: ' + option.palette.join(', '),
+          'Make the silhouette, proportions, major shapes, material separation, colors and composition easy to inspect and reproduce using Roblox Parts and UI instances.',
+          'No text, lettering, watermark, labels, or interface chrome.'
+        ].join('\n\n')
+      });
+      option.imageBase64 = image.imageBase64;
+      option.imageMimeType = image.mimeType;
+      option.imageModel = image.model;
+      option.imageProvider = image.provider;
+    }
+  } catch (imageError) {
+    if (imageError && imageError.name === 'AbortError') throw imageError;
+    imageGeneration = 'unavailable';
+    console.warn('[MEGA_AI] optional_flux_preview_failed', JSON.stringify({
+      code: imageError?.code || 'MEGA_HF_FLUX_UNKNOWN',
+      phase: imageError?.phase || 'image-preview',
+      httpStatus: imageError?.httpStatus || null,
+      message: String(imageError?.message || 'FLUX preview unavailable').slice(0, 180)
+    }));
   }
   return {
     reply: typeof generated.parsed.reply === 'string' ? generated.parsed.reply.slice(0, 500) : 'Selecciona una dirección visual para continuar.',
     designOptions: safeOptions,
     model: generated.model,
     provider: generated.provider || 'unknown',
-    imageProvider: 'huggingface-zerogpu'
+    imageProvider: imageGeneration === 'available' ? 'huggingface-zerogpu' : null,
+    imageGeneration
   };
 }
 
