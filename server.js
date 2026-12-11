@@ -398,13 +398,13 @@ function normalizeBrickColor(value) {
 }
 
 function normalizeMaterialName(value) {
-  const raw = typeof value === 'string' ? value.trim().replace(/^Enum\\.Material\\./i, '') : value;
+  const raw = typeof value === 'string' ? value.trim().replace(/^Enum\.Material\./i, '') : value;
   return normalizeSetMember(raw, MATERIALS, true);
 }
 
 function normalizePartShape(value) {
   if (typeof value !== 'string') return '';
-  const raw = value.trim().replace(/^Enum\\.PartType\\./i, '');
+  const raw = value.trim().replace(/^Enum\.PartType\./i, '');
   const aliases = {
     Part: 'Block',
     PartType: 'Block',
