@@ -239,34 +239,31 @@ test('generates the three MEGA visual proposals without an undefined system inst
     reply: 'Elige una dirección visual.',
     actions: [],
     designOptions: [
-      { id: 'option-1', title: 'Minimalista', style: 'Moderno', description: 'Composición limpia', palette: ['#112233','#445566','#778899'], preview: 'structure' },
-      { id: 'option-2', title: 'Natural', style: 'Orgánico', description: 'Materiales naturales', palette: ['#223344','#556677','#8899AA'], preview: 'environment' },
-      { id: 'option-3', title: 'Futurista', style: 'Tecnológico', description: 'Formas geométricas', palette: ['#334455','#667788','#99AABB'], preview: 'ui' }
+      { id: 'option-1', title: 'Minimalista', style: 'Moderno', description: 'Composición limpia', imagePrompt: 'Casa cúbica minimalista con fachada blanca, ventanales amplios y volúmenes desplazados.', palette: ['#112233','#445566','#778899'], preview: 'structure' },
+      { id: 'option-2', title: 'Natural', style: 'Orgánico', description: 'Materiales naturales', imagePrompt: 'Casa de madera y piedra con aleros profundos, jardín y volúmenes cálidos.', palette: ['#223344','#556677','#8899AA'], preview: 'environment' },
+      { id: 'option-3', title: 'Futurista', style: 'Tecnológico', description: 'Formas geométricas', imagePrompt: 'Casa futurista de geometría angular, paneles metálicos y vidrio azulado.', palette: ['#334455','#667788','#99AABB'], preview: 'ui' }
     ]
   };
   let capturedRequest = null;
   let generatedImages = 0;
   let modelRequests = 0;
+  const generatedImagePrompts = [];
   const fakeImageBytes = Buffer.from('fake-flux-image'.repeat(120));
   const fakeImage = fakeImageBytes.toString('base64');
   global.fetch = async (url, options = {}) => {
-    if (String(url).endsWith('/config')) {
-      return new Response(JSON.stringify({ dependencies: [{ id: 5, api_name: '/infer' }] }), {
-        status: 200, headers: { 'Content-Type': 'application/json' }
-      });
-    }
-    if (String(url).endsWith('/gradio_api/queue/join')) {
+    if (String(url).endsWith('/gradio_api/call/infer')) {
       generatedImages += 1;
+      const body = JSON.parse(options.body);
+      generatedImagePrompts.push(body.data[0]);
       return new Response(JSON.stringify({ event_id: 'flux-event-' + generatedImages }), {
         status: 200, headers: { 'Content-Type': 'application/json' }
       });
     }
-    if (String(url).includes('/gradio_api/queue/data')) {
-      const payload = {
-        msg: 'process_completed',
-        output: { data: [{ url: 'https://black-forest-labs-flux-1-schnell.hf.space/gradio_api/file=tmp/' + generatedImages + '.png', mime_type: 'image/png' }, 42] },
-        success: true
-      };
+    if (/\\/gradio_api\\/call\\/infer\\/flux-event-/.test(String(url))) {
+      const payload = [{
+        url: 'https://black-forest-labs-flux-1-schnell.hf.space/gradio_api/file=tmp/' + generatedImages + '.png',
+        mime_type: 'image/png'
+      }];
       return new Response('event: complete\ndata: ' + JSON.stringify(payload) + '\n\n', {
         status: 200, headers: { 'Content-Type': 'text/event-stream' }
       });
@@ -308,6 +305,10 @@ test('generates the three MEGA visual proposals without an undefined system inst
     assert.equal(generatedImages, 3);
     assert.equal(result.imageProvider, 'huggingface-zerogpu');
     assert.equal(result.designOptions[0].imageBase64, fakeImage);
+    assert.match(generatedImagePrompts[0], /Casa cúbica minimalista/);
+    assert.match(generatedImagePrompts[1], /Casa de madera y piedra/);
+    assert.match(generatedImagePrompts[2], /Casa futurista/);
+    assert.equal(result.designOptions[0].imagePrompt, expected.designOptions[0].imagePrompt);
     assert.ok(capturedRequest);
     assert.equal(modelRequests, 2, 'a model-specific 400 should try the next allowed Gemini model');
     assert.equal(Object.hasOwn(capturedRequest.generationConfig, 'temperature'), false,
