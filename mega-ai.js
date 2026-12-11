@@ -790,6 +790,15 @@ function normalizeHistory(history) {
   }).filter(Boolean);
 }
 
+function normalizeQuickChatHistory(history, tierId) {
+  return normalizeTierHistory(history, tierId)
+    .slice(-4)
+    .map(item => ({
+      role: item.role === 'assistant' || item.role === 'model' ? 'assistant' : 'user',
+      content: item.content.slice(-900)
+    }));
+}
+
 function normalizeTierHistory(history, tierId) {
   const base = normalizeHistory(history);
   if (tierId !== 'mega-lite' && tierId !== 'mega-lite-2') return base;
@@ -1473,7 +1482,8 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
         maxTokens,
         temperature,
         tierId,
-        forceProvider: 'gemini'
+        forceProvider: 'gemini',
+        fastMode
       });
     } catch (fallbackError) {
       fallbackError.primaryEngineFailure = {
@@ -1976,12 +1986,7 @@ async function generateMegaResponse({
 
   if (isConversationalRequest(message, buildMode)) {
     publishProgress('chat', 'MEGA CHAT está respondiendo a tu pregunta.', []);
-    const chatHistory = normalizeTierHistory(history, tier && tier.id)
-      .slice(-4)
-      .map(item => ({
-        role: item.role === 'model' ? 'assistant' : 'user',
-        content: item.content.slice(-900)
-      }));
+    const chatHistory = normalizeQuickChatHistory(history, tier && tier.id);
     const generated = await callMegaModel({
       roleId: 'mega-chat',
       messages: [
@@ -2392,6 +2397,7 @@ module.exports = {
   isIntegratedProgressionRequest,
   getInstantChatReply,
   isConversationalRequest,
+  normalizeQuickChatHistory,
   buildIntegratedProgressionTasks,
   inferRequiredSpecialists,
   buildRequiredSpecialistTasks,
