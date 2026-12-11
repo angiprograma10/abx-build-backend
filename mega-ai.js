@@ -1873,8 +1873,8 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     {
       role: 'user',
       content: 'PETICIÓN ORIGINAL:\n' + String(message || '').slice(0, 4000) +
-        '\n\nDevuelve SOLO JSON válido con {"reply":"elige una de estas tres direcciones","actions":[],"designOptions":[{"id":"option-1","title":"...","style":"...","description":"...","palette":["#123456","#123456","#123456"],"preview":"structure|environment|ui|organic"}]}. ' +
-        'Genera exactamente tres opciones claramente diferentes entre sí. Cada opción debe describir composición, materiales, proporciones y jerarquía visual adecuados al alcance original. Conserva todas las restricciones del usuario; no inventes mecánicas ni extras. Palette debe contener exactamente tres colores HEX. Preview indica el tipo de miniatura vectorial que se puede dibujar en la web.'
+        '\n\nDevuelve SOLO JSON válido con {"reply":"elige una de estas tres direcciones","actions":[],"designOptions":[{"id":"option-1","title":"...","style":"...","description":"...","imagePrompt":"brief visual específico de 450-1200 caracteres para FLUX","palette":["#123456","#123456","#123456"],"preview":"structure|environment|ui|organic"}]}. ' +
+        'Genera exactamente tres opciones realmente distintas, no tres variaciones cosméticas de la misma plantilla. Cada opción debe describir silueta, proporciones, distribución de volúmenes, arquitectura/detalles específicos del objeto, materiales, acabados, iluminación y cámara en tres cuartos. imagePrompt debe tener entre 450 y 1200 caracteres y describir exclusivamente el objeto solicitado con detalles identificables; evita frases vagas e intercambiables. Para una casa concreta, describe el estilo arquitectónico, niveles solicitados, masas principales, forma del tejado, ritmo de ventanas, entrada y materiales visibles. Mantén las tres composiciones distintas y cumple las restricciones del usuario. No inventes mecánicas ni extras ajenos. Palette debe contener exactamente tres colores HEX. Preview indica el tipo de miniatura vectorial de respaldo.'
     }
   ];
   const generated = await callMegaModel({
@@ -1898,6 +1898,7 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
       title: String(item?.title || ('Propuesta ' + (index + 1))).slice(0, 64),
       style: String(item?.style || 'Diseño MEGA').slice(0, 64),
       description: String(item?.description || '').slice(0, 420),
+      imagePrompt: typeof item?.imagePrompt === 'string' ? item.imagePrompt.trim().slice(0, 1600) : '',
       palette,
       preview
     };
@@ -1921,11 +1922,14 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
           'Show the complete subject clearly, preferably in a three-quarter view for 3D objects and environments. Use a simple neutral presentation background.',
           'This is a precise build reference, not a poster, logo, collage, diagram, screenshot, or UI mockup unless the requested subject itself is a user interface.',
           'Preserve the exact requested subject and constraints. Do not add unrelated objects, characters, decorations, signs, text, or gameplay features.',
-          'Original request: ' + String(message || '').slice(0, 2200),
-          'Selected concept: ' + option.title + '. Style: ' + option.style + '. Description: ' + option.description,
+          'Original request (highest priority): ' + String(message || '').slice(0, 2200),
+          'Unique concept: ' + option.title + '. Visual direction: ' + option.style + '.',
+          'Detailed scene-specific brief written by MEGA: ' + (option.imagePrompt || option.description),
+          'Supporting design description: ' + option.description,
           'Exact palette: ' + option.palette.join(', '),
-          'Make the silhouette, proportions, major shapes, material separation, colors and composition easy to inspect and reproduce using Roblox Parts and UI instances.',
-          'No text, lettering, watermark, labels, or interface chrome.'
+          'Render a premium production reference for a Roblox Studio build: complete recognizable silhouette, believable construction, correct three-quarter perspective, clearly separated materials, intentional lighting, crisp details, natural shadows and a clean neutral background.',
+          'Depict the exact requested object or architecture rather than a generic poster or moodboard. This proposal must have a visibly distinct composition from the other options.',
+          'No text, lettering, watermark, collage, diagram, unrelated props, additional buildings, people, or interface chrome.'
         ].join('\n\n')
       });
       option.imageBase64 = image.imageBase64;
