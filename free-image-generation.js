@@ -66,25 +66,32 @@ function parseEventData(block) {
   try { return JSON.parse(raw); } catch { return null; }
 }
 
-async function waitForCompletion(spaceUrl, token, sessionHash, signal) {
+async function waitForCompletion(spaceUrl, token, eventId, signal) {
+  const safeEventId = String(eventId || '').trim();
+  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(safeEventId)) {
+    const error = new Error('Hugging Face devolvió un identificador de generación inválido.');
+    error.code = 'MEGA_HF_FLUX_SCHEMA';
+    error.phase = 'call-submit';
+    throw error;
+  }
+
   const response = await fetch(
-    spaceUrl + '/gradio_api/queue/data?session_hash=' + encodeURIComponent(sessionHash),
+    spaceUrl + '/gradio_api/call/infer/' + encodeURIComponent(safeEventId),
     { method: 'GET', headers: makeHeaders(token), signal }
   );
   if (!response.ok || !response.body) {
-    const error = new Error('No se pudo leer la cola gratuita de Hugging Face (HTTP ' + response.status + ').');
+    const error = new Error('No se pudo leer el resultado de FLUX (HTTP ' + response.status + ').');
     error.code = response.status === 429 || response.status === 402
       ? 'MEGA_HF_FLUX_QUOTA'
       : 'MEGA_HF_FLUX_QUEUE';
     error.httpStatus = response.status;
+    error.phase = 'call-result';
     throw error;
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let pending = '';
-  let lastOutput = null;
-
   try {
     while (true) {
       if (signal && signal.aborted) {
@@ -101,29 +108,21 @@ async function waitForCompletion(spaceUrl, token, sessionHash, signal) {
         pending = pending.slice(separator + 2);
         const eventType = block.split(/\r?\n/).find(line => line.startsWith('event:'))?.slice(6).trim();
         const payload = parseEventData(block);
-        if (!payload) continue;
-
-        const messageType = payload.msg || payload.type || '';
-        const output = Array.isArray(payload)
-          ? payload
-          : payload.output && payload.output.data
-            ? payload.output.data
-            : payload.data;
-
-        if (eventType === 'error' || messageType === 'unexpected_error' || messageType === 'process_error') {
+        if (eventType === 'error') {
           const error = new Error('El Space gratuito de FLUX devolvió un error al generar la imagen.');
           error.code = 'MEGA_HF_FLUX_GENERATION';
+          error.phase = 'call-result';
           throw error;
         }
-        if (Array.isArray(output) && output.length) lastOutput = output;
-        if (eventType === 'complete' || messageType === 'process_completed') {
-          if (Array.isArray(output) && output.length) lastOutput = output;
-          if (payload.success === false && !lastOutput) {
-            const error = new Error('La generación gratuita de FLUX no pudo completarse.');
-            error.code = 'MEGA_HF_FLUX_GENERATION';
-            throw error;
-          }
-          if (lastOutput) return lastOutput;
+        if (eventType === 'complete' && payload !== null) {
+          const output = Array.isArray(payload)
+            ? payload
+            : payload?.data || payload?.output?.data || payload?.output || null;
+          if (Array.isArray(output) && output.length) return output;
+          const error = new Error('FLUX terminó la llamada, pero devolvió una respuesta sin imagen.');
+          error.code = 'MEGA_HF_FLUX_EMPTY_RESULT';
+          error.phase = 'call-result';
+          throw error;
         }
       }
     }
@@ -131,9 +130,9 @@ async function waitForCompletion(spaceUrl, token, sessionHash, signal) {
     try { reader.releaseLock(); } catch {}
   }
 
-  if (lastOutput) return lastOutput;
-  const error = new Error('Hugging Face cerró la cola sin devolver una imagen.');
+  const error = new Error('Hugging Face cerró el flujo sin un evento complete con imagen.');
   error.code = 'MEGA_HF_FLUX_EMPTY_RESULT';
+  error.phase = 'call-result';
   throw error;
 }
 
@@ -230,38 +229,27 @@ async function generateFreeImage({ prompt, signal, seed } = {}) {
     throw error;
   }
 
-  const config = await fetchJson(
-    spaceUrl + '/config',
-    { method: 'GET', headers: makeHeaders(token), signal },
-    'space-config'
-  );
-  const inferDependency = Array.isArray(config.dependencies)
-    ? config.dependencies.find(item => item && item.api_name === '/infer')
-    : null;
-  if (!inferDependency || !Number.isInteger(inferDependency.id)) {
-    const error = new Error('El Space gratuito de FLUX no expone el endpoint /infer esperado.');
-    error.code = 'MEGA_HF_FLUX_SCHEMA';
-    throw error;
-  }
-
-  const sessionHash = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const safeSeed = Number.isInteger(seed) ? Math.max(0, Math.min(2147483647, seed)) : Math.floor(Math.random() * 2147483647);
-  await fetchJson(
-    spaceUrl + '/gradio_api/queue/join',
+  const submitted = await fetchJson(
+    spaceUrl + '/gradio_api/call/infer',
     {
       method: 'POST',
       headers: makeHeaders(token, true),
       signal,
       body: JSON.stringify({
-        data: [String(prompt || '').slice(0, MAX_PROMPT_LENGTH), safeSeed, true, 1024, 1024, 4],
-        fn_index: inferDependency.id,
-        session_hash: sessionHash
+        data: [String(prompt || '').slice(0, MAX_PROMPT_LENGTH), safeSeed, true, 1024, 1024, 4]
       })
     },
-    'queue-join'
+    'call-submit'
   );
+  if (!submitted || typeof submitted.event_id !== 'string' || !submitted.event_id.trim()) {
+    const error = new Error('FLUX no devolvió un event_id al aceptar la solicitud.');
+    error.code = 'MEGA_HF_FLUX_SCHEMA';
+    error.phase = 'call-submit';
+    throw error;
+  }
 
-  const outputs = await waitForCompletion(spaceUrl, token, sessionHash, signal);
+  const outputs = await waitForCompletion(spaceUrl, token, submitted.event_id, signal);
   const imageReference = findImageReference(outputs);
   if (!imageReference) {
     const error = new Error('El modelo FLUX no devolvió una imagen reconocible.');
