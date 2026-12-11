@@ -398,11 +398,23 @@ function normalizeBrickColor(value) {
 }
 
 function normalizeMaterialName(value) {
-  return normalizeSetMember(value, MATERIALS, true);
+  const raw = typeof value === 'string' ? value.trim().replace(/^Enum\\.Material\\./i, '') : value;
+  return normalizeSetMember(raw, MATERIALS, true);
 }
 
 function normalizePartShape(value) {
-  return normalizeSetMember(value, SHAPES, true);
+  if (typeof value !== 'string') return '';
+  const raw = value.trim().replace(/^Enum\\.PartType\\./i, '');
+  const aliases = {
+    Part: 'Block',
+    PartType: 'Block',
+    WedgePart: 'Wedge',
+    CornerWedgePart: 'CornerWedge',
+    TrussPart: 'Truss',
+    BallPart: 'Ball',
+    CylinderPart: 'Cylinder'
+  };
+  return normalizeSetMember(aliases[raw] || raw, SHAPES, true);
 }
 
 const EXTENDED_ACTION_TYPES = new Set([
@@ -578,7 +590,13 @@ function clampNumber(value, fallback, min, max) {
 }
 
 function vector3(value, fallback, min, max) {
-  const source = Array.isArray(value) ? value : fallback;
+  let source = Array.isArray(value) ? value : fallback;
+  if (!Array.isArray(value) && isObject(value)) {
+    const x = value.x ?? value.X;
+    const y = value.y ?? value.Y;
+    const z = value.z ?? value.Z;
+    if ([x, y, z].every(item => item !== undefined)) source = [x, y, z];
+  }
   if (!Array.isArray(source) || source.length !== 3) return null;
 
   const result = source.map(Number);
@@ -653,7 +671,18 @@ function inferDefaultPartColor(raw) {
 }
 
 function normalizePartColor(value, fallback) {
-  if (typeof value === 'string') return normalizeBrickColor(value);
+  if (typeof value === 'string') {
+    const hex = value.trim().match(/^#?([0-9a-f]{6})$/i);
+    if (hex) {
+      const packed = hex[1];
+      return [
+        parseInt(packed.slice(0, 2), 16),
+        parseInt(packed.slice(2, 4), 16),
+        parseInt(packed.slice(4, 6), 16)
+      ];
+    }
+    return normalizeBrickColor(value);
+  }
   if (Array.isArray(value) && value.length === 3 &&
       value.every(channel => Number.isFinite(Number(channel)))) {
     return value.map(channel => Math.max(0, Math.min(255, Math.round(Number(channel)))));
@@ -1108,25 +1137,40 @@ function validateExtendedAction(raw) {
     cloned.maxInstances = clampNumber(cloned.maxInstances, 500, 1, 1500);
   }
 
-  // Contrato compartido con el plugin MEGA: CREATE_MODEL_BLUEPRINT acepta
-  // "objects" (preferido) o "parts", con 1-250 piezas BasePart.
+  // Contrato compartido con el plugin MEGA: acepta "objects" (preferido)
+  // o "parts". Normaliza variaciones habituales de JSON antes de validar.
   if (raw.type === 'CREATE_MODEL_BLUEPRINT') {
-    const sourceEntries = Array.isArray(cloned.objects) ? cloned.objects : cloned.parts;
+    for (const optionalKey of ['parent', 'primaryPart', 'pivot']) {
+      if (cloned[optionalKey] === null || cloned[optionalKey] === '') delete cloned[optionalKey];
+    }
+    const objectKey = Array.isArray(cloned.objects) ? 'objects' : 'parts';
+    const sourceEntries = cloned[objectKey];
     if (!Array.isArray(sourceEntries) || sourceEntries.length < 1 || sourceEntries.length > 250) return null;
     const supportedShapes = new Set(['Block', 'Ball', 'Cylinder', 'Wedge', 'CornerWedge', 'Truss']);
-    const entries = sourceEntries.map((entry) => {
-      const part = validatePart(entry);
+    const entries = sourceEntries.map((entry, index) => {
+      if (!isObject(entry)) return null;
+      const normalizedEntry = { ...entry };
+      if (normalizedEntry.shape !== undefined) normalizedEntry.shape = normalizePartShape(normalizedEntry.shape);
+      if (normalizedEntry.material !== undefined) normalizedEntry.material = normalizeMaterialName(normalizedEntry.material);
+      if (normalizedEntry.color !== undefined) normalizedEntry.color = normalizePartColor(normalizedEntry.color, null);
+      const part = validatePart(normalizedEntry);
       if (!part || !supportedShapes.has(part.shape)) return null;
       return part;
     });
     if (entries.some(entry => !entry)) return null;
     if (cloned.parent !== undefined &&
         (typeof cloned.parent !== 'string' || !validPath(cloned.parent))) return null;
-    if (cloned.primaryPart !== undefined &&
-        (typeof cloned.primaryPart !== 'string' || !cleanText(cloned.primaryPart, 60))) return null;
-    if (cloned.pivot !== undefined &&
-        !vector3(cloned.pivot, null, -10000, 10000)) return null;
-    cloned[Array.isArray(cloned.objects) ? 'objects' : 'parts'] = entries;
+    if (cloned.primaryPart !== undefined) {
+      const primaryPart = cleanText(cloned.primaryPart, 60);
+      if (!primaryPart) delete cloned.primaryPart;
+      else cloned.primaryPart = primaryPart;
+    }
+    if (cloned.pivot !== undefined) {
+      const pivot = vector3(cloned.pivot, null, -10000, 10000);
+      if (!pivot) return null;
+      cloned.pivot = pivot;
+    }
+    cloned[objectKey] = entries;
   }
 
   const required = EXTENDED_REQUIRED_FIELDS[raw.type] || [];
@@ -1463,6 +1507,35 @@ function validateAction(raw) {
     default:
       return validateExtendedAction(raw);
   }
+}
+
+function describeActionValidationFailure(raw) {
+  if (!isObject(raw)) return 'action_not_object';
+  if (raw.type !== 'CREATE_MODEL_BLUEPRINT') return 'unsupported_type_or_invalid_fields';
+  const entries = Array.isArray(raw.objects) ? raw.objects : raw.parts;
+  if (!Array.isArray(entries)) return 'blueprint_objects_missing';
+  if (entries.length < 1 || entries.length > 250) return 'blueprint_object_count_out_of_range';
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    if (!isObject(entry)) return 'blueprint_part_' + index + '_not_object';
+    const candidate = { ...entry };
+    if (candidate.shape !== undefined) candidate.shape = normalizePartShape(candidate.shape);
+    if (candidate.material !== undefined) candidate.material = normalizeMaterialName(candidate.material);
+    if (candidate.color !== undefined) candidate.color = normalizePartColor(candidate.color, null);
+    if (!vector3(candidate.size, null, 0.1, 100)) return 'blueprint_part_' + index + '_invalid_size';
+    if (!vector3(candidate.position, null, -500, 500)) return 'blueprint_part_' + index + '_invalid_position';
+    if (candidate.rotation !== undefined && !vector3(candidate.rotation, [0,0,0], -360, 360)) return 'blueprint_part_' + index + '_invalid_rotation';
+    if (candidate.color === null || (candidate.color !== undefined && !candidate.color)) return 'blueprint_part_' + index + '_invalid_color';
+    if (candidate.shape && !SHAPES.has(candidate.shape)) return 'blueprint_part_' + index + '_invalid_shape';
+    if (candidate.material && !MATERIALS.has(candidate.material)) return 'blueprint_part_' + index + '_invalid_material';
+  }
+  if (raw.parent !== undefined && raw.parent !== null &&
+      (typeof raw.parent !== 'string' || !validPath(raw.parent))) return 'blueprint_invalid_parent';
+  if (raw.primaryPart !== undefined && raw.primaryPart !== null &&
+      typeof raw.primaryPart !== 'string') return 'blueprint_invalid_primary_part';
+  if (raw.pivot !== undefined && raw.pivot !== null &&
+      !vector3(raw.pivot, null, -10000, 10000)) return 'blueprint_invalid_pivot';
+  return 'blueprint_contract_rejected';
 }
 
 function getClientKey(req) {
