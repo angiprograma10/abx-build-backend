@@ -259,7 +259,7 @@ test('generates the three MEGA visual proposals without an undefined system inst
         status: 200, headers: { 'Content-Type': 'application/json' }
       });
     }
-    if (/\\/gradio_api\\/call\\/infer\\/flux-event-/.test(String(url))) {
+    if (String(url).includes('/gradio_api/call/infer/flux-event-')) {
       const payload = [{
         url: 'https://black-forest-labs-flux-1-schnell.hf.space/gradio_api/file=tmp/' + generatedImages + '.png',
         mime_type: 'image/png'
