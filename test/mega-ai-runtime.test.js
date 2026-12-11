@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions, getInstantChatReply, isConversationalRequest } = require('../mega-ai');
+const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions, getInstantChatReply, isConversationalRequest, normalizeQuickChatHistory } = require('../mega-ai');
 const { getRelevantExamples, getDatasetStats, extractTrainingRow, isValidAction } = require('../mega-examples');
 
 test('HF_TOKEN configures FLUX images only; MEGA text inference still requires Gemini or its own endpoint', () => {
@@ -467,4 +467,16 @@ test('MEGA chat uses one short Gemini request with minimal reasoning and no buil
       else process.env[key] = previous[key];
     }
   }
+});
+
+test('MEGA quick chat preserves assistant and user history roles', () => {
+  const history = normalizeQuickChatHistory([
+    { role: 'user', text: 'Hola' },
+    { role: 'model', text: '¡Hola! ¿Qué necesitas?' },
+    { role: 'user', text: 'Explícame RemoteEvent' },
+    { role: 'model', text: 'Permite comunicar cliente y servidor.' }
+  ], 'mega-lite');
+  assert.deepEqual(history.map(item => item.role), ['user', 'assistant', 'user', 'assistant']);
+  assert.equal(history[1].content, '¡Hola! ¿Qué necesitas?');
+  assert.equal(history[3].content, 'Permite comunicar cliente y servidor.');
 });
