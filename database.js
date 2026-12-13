@@ -3,10 +3,28 @@
 const crypto = require('crypto');
 const { Pool } = require('pg');
 
-const pool = process.env.DATABASE_URL
+function normalizeDatabaseConnectionString(connectionString) {
+  if (typeof connectionString !== 'string' || !connectionString.trim()) return '';
+  // pg-connection-string currently aliases these legacy modes to verify-full,
+  // and warns that a future major will change their meaning. Make today's
+  // effective behavior explicit instead of accepting a future downgrade.
+  return connectionString.replace(
+    /([?&]sslmode=)(?:prefer|require|verify-ca)(?=(&|$))/gi,
+    '$1verify-full'
+  );
+}
+
+const databaseConnectionString = normalizeDatabaseConnectionString(process.env.DATABASE_URL || '');
+const databaseUsesVerifiedExternalTls = /[?&]sslmode=verify-full(?:&|$)/i.test(databaseConnectionString);
+const pool = databaseConnectionString
   ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_SSL === 'disable' ? false : { rejectUnauthorized: false },
+      connectionString: databaseConnectionString,
+      // Render external Postgres URLs include sslmode; Render certificates are
+      // trusted by standard Node CA stores. Internal URLs have no sslmode and
+      // preserve the existing private-network TLS behavior.
+      ssl: process.env.DATABASE_SSL === 'disable'
+        ? false
+        : { rejectUnauthorized: databaseUsesVerifiedExternalTls },
       max: Number(process.env.DB_POOL_MAX || 5),
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 8000
@@ -167,5 +185,6 @@ module.exports = {
   deleteConversation,
   closeDatabase,
   ownerHash,
-  normalizeMessages
+  normalizeMessages,
+  normalizeDatabaseConnectionString
 };
