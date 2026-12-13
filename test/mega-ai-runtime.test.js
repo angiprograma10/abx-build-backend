@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions, getInstantChatReply, isConversationalRequest, normalizeQuickChatHistory, extractOpenAICompatibleText, inspectStructuredOutput, shouldKeepDraftAfterQaFailure } = require('../mega-ai');
+const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions, getInstantChatReply, isConversationalRequest, normalizeQuickChatHistory, extractOpenAICompatibleText, inspectStructuredOutput, shouldKeepDraftAfterQaFailure, MEGA_TIERS } = require('../mega-ai');
 const { getRelevantExamples, getDatasetStats, extractTrainingRow, isValidAction } = require('../mega-examples');
 
 
@@ -158,7 +158,7 @@ test('a specialist-specific free Gemini model takes precedence over the global d
 
 
 
-test('Lite and Lite 2.0 receive bounded history while higher tiers retain the full history', () => {
+test('Lite receives a deeper but bounded history window while Lite 2.0 remains efficient', () => {
   const history = Array.from({ length: 14 }, (_, index) => ({
     role: index % 2 ? 'model' : 'user',
     parts: [{ text: 'mensaje-' + index + ' ' + 'x'.repeat(5000) }]
@@ -166,12 +166,23 @@ test('Lite and Lite 2.0 receive bounded history while higher tiers retain the fu
   const lite = normalizeTierHistory(history, 'mega-lite');
   const lite2 = normalizeTierHistory(history, 'mega-lite-2');
   const other = normalizeTierHistory(history, 'mega-lite-3-5');
-  assert.ok(lite.length <= 7);
+  assert.ok(lite.length <= 10);
+  assert.ok(lite.every(item => item.content.length <= 3200));
+  assert.ok(lite.reduce((sum, item) => sum + item.content.length, 0) <= 26000);
   assert.ok(lite2.length <= 9);
-  assert.ok(lite.every(item => item.content.length <= 2200));
   assert.ok(lite2.every(item => item.content.length <= 2800));
   assert.equal(other.length, 12);
   assert.ok(other.every(item => item.content.length === 4000));
+});
+
+test('MEGA Lite inherits the Lite 3.5 production work budget without using its longer timeout', () => {
+  assert.equal(MEGA_TIERS['mega-lite'].maxTasks, MEGA_TIERS['mega-lite-3-5'].maxTasks);
+  assert.equal(MEGA_TIERS['mega-lite'].maxActions, MEGA_TIERS['mega-lite-3-5'].maxActions);
+  assert.equal(MEGA_TIERS['mega-lite'].directorTokens, MEGA_TIERS['mega-lite-3-5'].directorTokens);
+  assert.equal(MEGA_TIERS['mega-lite'].specialistTokens, MEGA_TIERS['mega-lite-3-5'].specialistTokens);
+  assert.equal(MEGA_TIERS['mega-lite'].qaTokens, MEGA_TIERS['mega-lite-3-5'].qaTokens);
+  assert.equal(MEGA_TIERS['mega-lite'].qaPasses, 1,
+    'Lite uses a single consolidated two-stage QA call to retain its original response window');
 });
 
 test('Lite skips redundant model QA for safe single-specialist tasks but keeps it for high-impact work', () => {
