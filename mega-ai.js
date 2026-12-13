@@ -856,7 +856,7 @@ function getInstantChatReply(message) {
 
 function isConversationalRequest(message, buildMode = 'standard') {
   if (buildMode === 'full-game') return false;
-  const text = normalizeChatIntentText(message);
+  const text = normalizeChatIntentText(message).replace(/^[¿¡]+/, '').trim();
   if (!text) return true;
 
   const implicitRewardRequest = /\b(?:por cada|cada vez que|cuando)\b[\s\S]{0,120}\b(?:gana|recibe|suma|obtiene|agrega|anade|pierde|otorga)\b[\s\S]{0,80}\b(?:coins?|monedas?|puntos?)\b/;
