@@ -692,7 +692,9 @@ function addJsonRepairTurn(messages, raw, roleId, attempt) {
     ? 'Como es una respuesta conversacional, actions debe ser []. '
     : roleId === 'mega-director'
       ? 'La petición original puede requerir especialistas; conserva todas las tareas necesarias y no devuelvas una lista vacía si el encargo requiere trabajo. '
-      : 'La tarea asignada requiere trabajo en Roblox Studio: entrega acciones reales. No devuelvas actions:[] como salida de escape si el usuario pidió construir, programar, modificar o reparar. ';
+      : roleId === 'qa'
+        ? 'Eres el revisor QA: devuelve SIEMPRE el plan completo en reply y actions, incluso cuando no haya cambios que hacer. Si el plan actual ya está correcto, conserva sus acciones; nunca respondas solo "aprobado", "sin cambios" ni con una lista vacía para sustituir un plan válido. '
+        : 'La tarea asignada requiere trabajo en Roblox Studio: entrega acciones reales. No devuelvas actions:[] como salida de escape si el usuario pidió construir, programar, modificar o reparar. ';
   return [
     ...messages,
     {
@@ -714,22 +716,71 @@ function addJsonRepairTurn(messages, raw, roleId, attempt) {
   ];
 }
 
+function inspectStructuredOutput(raw, roleId) {
+  const rawType = raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw;
+  const rawText = typeof raw === 'string' ? raw : '';
+  const parsed = parseJsonContent(rawText);
+  const diagnostics = {
+    roleId: String(roleId || 'unknown').slice(0, 60),
+    rawType,
+    rawLength: rawText.length,
+    parsedJson: Boolean(parsed),
+    keys: parsed && typeof parsed === 'object' ? Object.keys(parsed).slice(0, 12) : []
+  };
+  if (!rawText.trim()) {
+    diagnostics.reason = rawType === 'string' ? 'empty_text' : 'non_text_response';
+    return diagnostics;
+  }
+  if (!parsed) {
+    diagnostics.reason = 'invalid_json';
+    return diagnostics;
+  }
+  if (roleId === 'mega-director') {
+    diagnostics.taskCount = Array.isArray(parsed.tasks) ? parsed.tasks.length : null;
+    diagnostics.reason = Array.isArray(parsed.tasks) ? 'normalization_rejected' : 'missing_tasks_array';
+    return diagnostics;
+  }
+  let actions = parsed.actions;
+  if (!Array.isArray(actions) && Array.isArray(parsed.action)) actions = parsed.action;
+  else if (!Array.isArray(actions) && parsed.action && typeof parsed.action === 'object') actions = [parsed.action];
+  else if (!Array.isArray(actions) && actions && typeof actions === 'object') actions = [actions];
+  else if (actions === null) actions = [];
+  diagnostics.actionCount = Array.isArray(actions) ? actions.length : null;
+  diagnostics.actionTypes = Array.isArray(actions)
+    ? actions.slice(0, 12).map(action => String(action && action.type || 'unknown').slice(0, 60))
+    : [];
+  if (!Array.isArray(actions)) diagnostics.reason = 'missing_actions_array';
+  else if (!actions.length && ![parsed.reply, parsed.message, parsed.text].some(value => typeof value === 'string' && value.trim())) {
+    diagnostics.reason = 'missing_reply_and_actions';
+  } else diagnostics.reason = 'normalization_rejected';
+  return diagnostics;
+}
+
 async function requestStructuredOutput({ messages, roleId, invoke, maxAttempts = 3 }) {
   let workingMessages = messages;
   let lastRaw = '';
+  let lastDiagnostics = null;
   const boundedAttempts = Math.max(1, Math.min(3, Number(maxAttempts) || 3));
   for (let attempt = 0; attempt < boundedAttempts; attempt++) {
     lastRaw = await invoke(workingMessages, attempt);
-    const normalized = normalizeStructuredOutput(parseJsonContent(lastRaw), roleId);
+    const parsed = parseJsonContent(lastRaw);
+    const normalized = normalizeStructuredOutput(parsed, roleId);
     if (normalized) return normalized;
+    lastDiagnostics = inspectStructuredOutput(lastRaw, roleId);
+    lastDiagnostics.attempt = attempt + 1;
     if (attempt < boundedAttempts - 1) workingMessages = addJsonRepairTurn(workingMessages, lastRaw, roleId, attempt);
   }
 
   const error = new Error(
-    'MEGA no pudo completar esta solicitud después de varios intentos. No se aplicaron cambios en Roblox Studio; vuelve a intentarlo o divide la tarea en pasos más pequeños.'
+    'MEGA no pudo completar una respuesta estructurada después de ' + boundedAttempts +
+    ' intentos. No se aplicaron cambios en Roblox Studio.'
   );
   error.code = 'MEGA_OUTPUT_RETRY_EXHAUSTED';
   error.httpStatus = 502;
+  error.phase = 'structured-output';
+  error.roleId = String(roleId || 'unknown').slice(0, 60);
+  error.attempts = boundedAttempts;
+  error.outputDiagnostics = lastDiagnostics || inspectStructuredOutput(lastRaw, roleId);
   throw error;
 }
 
@@ -1137,6 +1188,46 @@ async function callGradioSpace({ endpoint, headers, workingMessages, temperature
   return parseGradioCompletionEvent(stream);
 }
 
+function shouldKeepDraftAfterQaFailure(error, geometryDefects, signal) {
+  return Boolean(
+    error &&
+    !geometryDefects &&
+    error.name !== 'AbortError' &&
+    !(signal && signal.aborted)
+  );
+}
+
+function extractOpenAICompatibleText(payload) {
+  const message = payload && payload.choices && payload.choices[0] && payload.choices[0].message
+    ? payload.choices[0].message
+    : payload && payload.message && typeof payload.message === 'object'
+      ? payload.message
+      : {};
+  const content = message.content !== undefined
+    ? message.content
+    : message.text !== undefined
+      ? message.text
+      : payload && (payload.output_text !== undefined ? payload.output_text : payload.response);
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content.map(part => {
+      if (typeof part === 'string') return part;
+      if (!part || typeof part !== 'object') return '';
+      if (typeof part.text === 'string') return part.text;
+      if (typeof part.content === 'string' && (part.type === 'text' || part.type === 'output_text')) return part.content;
+      return '';
+    }).join('');
+  }
+  if (content && typeof content === 'object' &&
+      (Object.prototype.hasOwnProperty.call(content, 'reply') ||
+       Object.prototype.hasOwnProperty.call(content, 'actions') ||
+       Object.prototype.hasOwnProperty.call(content, 'tasks'))) {
+    try { return JSON.stringify(content); } catch { return ''; }
+  }
+  if (typeof payload?.choices?.[0]?.text === 'string') return payload.choices[0].text;
+  return '';
+}
+
 async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, temperature = 0.15, tierId = 'default', forceProvider = '', visualImageBase64 = '', fastMode = false }) {
   const endpoint = forceProvider === 'gemini' ? '' : getMegaEndpoint();
   const model = endpoint
@@ -1455,8 +1546,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
           throw error;
         }
 
-        return payload && payload.choices && payload.choices[0] &&
-          payload.choices[0].message && payload.choices[0].message.content || '';
+        return extractOpenAICompatibleText(payload);
       }
     });
 
@@ -2318,6 +2408,7 @@ async function generateMegaResponse({
   });
   const geometryRepairPasses = geometryDefects ? 2 : 0;
   let qaPasses = Math.max(configuredQaPasses, geometryRepairPasses);
+  let qaReviewSkipped = false;
   for (let pass = 0; pass < qaPasses && (finalParsed.actions.length || geometryDefects); pass++) {
     const currentGeometryReport = analyzeActionGeometry(finalParsed.actions, message);
     const currentGeometryDefects = currentGeometryReport.some(report => report.issues && report.issues.length);
@@ -2327,17 +2418,35 @@ async function generateMegaResponse({
         ? '\n\nDIAGNÓSTICO GEOMÉTRICO MEDIDO: ' + JSON.stringify(currentGeometryReport) +
           '\nREPARACIÓN OBLIGATORIA: rediseña las acciones 3D desde cero y corrige cada métrica reportada. No conserves filas, cuadrículas planas, pedestales ni bloques repetidos. Para una casa aplica arquitectura completa: perímetro, interior, puerta en hueco real, ventanas con marcos y cristales, techo inclinado, cimentación y entrada. Para un animal construye una silueta reconocible en 3D con cuerpo, cabeza, hocico, cuatro patas, orejas y cola cuando correspondan; usa piezas de tamaños y formas variadas, coloca volúmenes en X/Y/Z y nombra cada pieza por función. No simules rasgos solo con texto o nombres. Usa CREATE_MODEL_BLUEPRINT con objetos XYZ completos y paleta/materiales deliberados.'
         : '');
-    const reviewed = await callMegaModel({
-      roleId: 'qa',
-      messages: specialistMessages('qa', tierSystemInstruction, message,
-        reviewContext + '\n\n' + passPrompt +
-        '\n\nBORRADOR ACTUAL DE ACCIONES:\n' + JSON.stringify(finalParsed),
-        []),
-      signal,
-      maxTokens: tier ? Math.max(tier.qaTokens, currentGeometryDefects ? 7000 : (newGameCreation ? 3500 : 2500)) : 4800,
-      temperature: 0.08,
-      tierId: tier ? tier.id : 'default'
-    });
+    let reviewed;
+    try {
+      reviewed = await callMegaModel({
+        roleId: 'qa',
+        messages: specialistMessages('qa', tierSystemInstruction, message,
+          reviewContext + '\n\n' + passPrompt +
+          '\n\nBORRADOR ACTUAL DE ACCIONES:\n' + JSON.stringify(finalParsed),
+          []),
+        signal,
+        maxTokens: tier ? Math.max(tier.qaTokens, currentGeometryDefects ? 7000 : (newGameCreation ? 3500 : 2500)) : 4800,
+        temperature: 0.08,
+        tierId: tier ? tier.id : 'default'
+      });
+    } catch (reviewError) {
+      // Never discard a valid specialist draft because an optional text-only QA
+      // round could not return JSON. Geometry repair remains fail-closed.
+      if (!shouldKeepDraftAfterQaFailure(reviewError, currentGeometryDefects, signal)) {
+        throw reviewError;
+      }
+      qaReviewSkipped = true;
+      console.warn('[MEGA_QA] optional_review_skipped', JSON.stringify({
+        tier: tier ? tier.id : 'default',
+        pass: pass + 1,
+        code: String(reviewError?.code || reviewError?.name || 'UNKNOWN').slice(0, 80),
+        roleId: String(reviewError?.roleId || 'qa').slice(0, 60),
+        outputDiagnostics: reviewError?.outputDiagnostics || null
+      }));
+      break;
+    }
     if (Array.isArray(reviewed.parsed.actions)) {
       finalParsed = {
         reply: typeof reviewed.parsed.reply === 'string' && reviewed.parsed.reply.trim()
@@ -2375,9 +2484,20 @@ async function generateMegaResponse({
     throw error;
   }
 
-  publishProgress('completed', 'Revisión terminada; el plan está listo para validación del plugin.', progressAgents);
+  publishProgress(
+    'completed',
+    qaReviewSkipped
+      ? 'Plan preparado; la revisión adicional de QA no respondió, pero las validaciones automáticas terminaron.'
+      : 'Revisión terminada; el plan está listo para validación del plugin.',
+    progressAgents
+  );
+  const baseReply = finalParsed.reply || reply || 'MEGA terminó el plan de especialistas.';
+  const finalReply = qaReviewSkipped
+    ? (baseReply + ' Nota: la revisión adicional de MEGA QA no estuvo disponible; el plan sí pasó las validaciones automáticas de estructura y geometría. Revísalo en Studio antes de publicar.')
+    : baseReply;
   return {
-    reply: finalParsed.reply || reply || 'MEGA terminó el plan de especialistas.',
+    reply: finalReply,
+    qaReviewSkipped,
     actions: guardIncrementalActions(finalParsed.actions, changeMode, message),
     modelUsed: tier
       ? tier.name
@@ -2433,5 +2553,8 @@ module.exports = {
   isComplexGeometryRequest,
   isVisualDesignRequest,
   generateMegaDesignOptions,
-  generateMegaResponse
+  generateMegaResponse,
+  extractOpenAICompatibleText,
+  inspectStructuredOutput,
+  shouldKeepDraftAfterQaFailure
 };
