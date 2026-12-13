@@ -229,7 +229,7 @@ const GLOBAL_VISUAL_RULE = [
   'La estética Roblox clásica STUDS sigue siendo preferida cuando el usuario no imponga otra referencia: usa studs nativos en TopSurface e inlets en BottomSurface para Parts compatibles y style.studs=true solo en paneles/tarjetas principales cuando proceda. No simules propiedades no admitidas ni sacrifiques legibilidad.',
   'Una tarea puramente lógica no autoriza crear objetos visuales adicionales; esta regla no exige añadir UI ni decoración no pedida. Solo exige color en los elementos visuales que formen parte del resultado.',
   'QA no puede marcar la regla como satisfecha por una instrucción genérica: debe revisar acciones/propiedades concretas, corregir solo el color cuando sea posible y conservar geometría, lógica y contenido correcto.'
-].join('\\n');
+].join('\n');
 
 const GLOBAL_TOOLBOX_RULE = [
   'POLÍTICA DE TOOLBOX Y ASSETS:',
