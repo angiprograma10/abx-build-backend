@@ -865,7 +865,7 @@ function isConversationalRequest(message, buildMode = 'standard') {
   // Conversational openings such as "¿Qué tal si...?" can contain a direct
   // proposal to build. Detect that narrow pattern before the generic question
   // prefix so an actionable proposal is not sent to MEGA CHAT.
-  const collaborativeBuildProposal = /^(?:que tal si|y si|te parece si|hagamos|vamos a)\b[\s\S]{0,100}\b(?:crea\w*|constru\w*|haz\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|pinta\w*|colorea\w*|recrea\w*)\b/;
+  const collaborativeBuildProposal = /^(?:que tal si|y si|te parece si|hagamos|vamos a)\b[\s\S]{0,100}\b(?:crea\w*|constru\w*|haz\w*|hace\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|pinta\w*|colorea\w*|recrea\w*)\b/;
   if (collaborativeBuildProposal.test(text)) return false;
 
   const questionPrefix = /^(?:que|como|por que|para que|cual|quien|donde|cuando|cuanto|explica\b|explicame\b|dime\b|me puedes explicar\b|me podrias explicar\b|what\b|how\b|why\b|which\b|who\b|where\b|when\b|tell me\b|explain\b)/;
