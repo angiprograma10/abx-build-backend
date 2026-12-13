@@ -40,6 +40,14 @@ test('MEGA BUILD contract prioritizes real architecture and asset integration', 
   assert.match(prompt, /color y material explícitos/i);
 });
 
+test('MEGA VFX contract uses a real BasePart target for light rigs and highlights', () => {
+  const prompt = getAgentSystemInstructions('mega-fx');
+  assert.match(prompt, /CREATE_LIGHT_RIG/);
+  assert.match(prompt, /target es obligatorio/i);
+  assert.match(prompt, /parent NO sustituye a target/i);
+  assert.match(prompt, /CREATE_HIGHLIGHT/);
+});
+
 test('MEGA GAMEPLAY contract covers full loops, balance and exploit prevention', () => {
   const prompt = getAgentSystemInstructions('mega-gameplay');
   assert.match(prompt, /core loop completo/i);
