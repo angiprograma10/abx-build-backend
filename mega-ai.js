@@ -853,10 +853,10 @@ function normalizeHistory(history) {
 
 function normalizeQuickChatHistory(history, tierId) {
   return normalizeTierHistory(history, tierId)
-    .slice(-4)
+    .slice(-6)
     .map(item => ({
       role: item.role === 'assistant' || item.role === 'model' ? 'assistant' : 'user',
-      content: item.content.slice(-900)
+      content: item.content.slice(-1500)
     }));
 }
 
@@ -2068,7 +2068,7 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
           'Render a premium production reference for a Roblox Studio build: complete recognizable silhouette, believable construction, correct three-quarter perspective, clearly separated materials, intentional lighting, crisp details, natural shadows and a clean neutral background.',
           'Depict the exact requested object or architecture rather than a generic poster or moodboard. This proposal must have a visibly distinct composition from the other options.',
           'No text, lettering, watermark, collage, diagram, unrelated props, additional buildings, people, or interface chrome.'
-        ].join('\\n\\n')
+        ].join('\n\n')
       });
       option.imageBase64 = image.imageBase64;
       option.imageMimeType = image.mimeType;
