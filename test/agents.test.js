@@ -18,11 +18,14 @@ test('all agents inherit strict visual and truthful Toolbox contracts', () => {
   for (const id of Object.keys(AGENTS)) {
     const prompt = getAgentSystemInstructions(id);
     assert.match(prompt, /color deliberada/i);
+    assert.match(prompt, /BLOQUEO UNIVERSAL DE COLOR/i, id + ' must inherit the mandatory color gate');
+    assert.match(prompt, /PUERTA DE SALIDA CROMÁTICA/i, id + ' must inherit the per-element color audit');
     assert.match(prompt, /inventes IDs/i);
     assert.match(prompt, /no la simules/i);
   }
   assert.match(GLOBAL_VISUAL_RULE, /No uses azul por defecto para todo/i);
   assert.match(GLOBAL_VISUAL_RULE, /studs nativos en TopSurface/i);
+  assert.match(GLOBAL_VISUAL_RULE, /Cada objeto visual debe tener una decisión de color deliberada/i);
   assert.match(GLOBAL_TOOLBOX_RULE, /No existe una acción general de búsqueda Toolbox/i);
 });
 
