@@ -30,7 +30,7 @@ test('every registered MEGA agent receives the shared reasoning core', () => {
 
   for (const id of Object.keys(AGENTS)) {
     const prompt = getAgentSystemInstructions(id);
-    assert.match(prompt, /MEGA REASONING CORE — PROTOCOLO COGNITIVO COMPARTIDO v2/, id);
+    assert.match(prompt, /MEGA REASONING CORE — PROTOCOLO COGNITIVO COMPARTIDO v3/, id);
     assert.match(prompt, AGENT_MARKERS[id], id);
     assert.ok(prompt.length > 4500, id + ' must receive the shared and specialist reasoning standards');
   }
@@ -46,7 +46,7 @@ test('each specialist has a distinct and substantive reasoning method', () => {
   }
 });
 
-test('free MEGA tiers have progressively deeper reasoning profiles without changing free access', () => {
+test('MEGA Lite inherits Lite 3.5 work depth while remaining free and preserving its latency profile', () => {
   const lite = getMegaTier('mega-lite');
   const lite2 = getMegaTier('mega-lite-2');
   const lite35 = getMegaTier('mega-lite-3-5');
@@ -55,8 +55,12 @@ test('free MEGA tiers have progressively deeper reasoning profiles without chang
   assert.equal(lite2.requiresPaidPlan, false);
   assert.equal(lite35.requiresPaidPlan, false);
   assert.match(lite.instruction, /RAZONAMIENTO PRECISO Y EFICIENTE/);
+  assert.match(lite.instruction, /LITE 3\.5/);
   assert.match(lite2.instruction, /RAZONAMIENTO DE INGENIERÍA/);
   assert.match(lite35.instruction, /RAZONAMIENTO DE ARQUITECTO Y EQUIPO/);
+  assert.equal(lite.maxTasks, lite35.maxTasks);
+  assert.equal(lite.maxActions, lite35.maxActions);
+  assert.equal(lite.specialistTokens, lite35.specialistTokens);
   assert.equal(lite.qaPasses, 1);
   assert.equal(lite2.qaPasses, 1);
   assert.equal(lite35.qaPasses, 2);
