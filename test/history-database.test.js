@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ownerHash, normalizeMessages, isConfigured } = require('../database');
+const { ownerHash, normalizeMessages, isConfigured, normalizeDatabaseConnectionString } = require('../database');
 
 test('MEGA history derives a stable, non-reversible owner key', () => {
   const clientId = 'angiblox-mega-client-id-123456';
@@ -38,4 +38,23 @@ test('MEGA history enforces bounded message count and content size', () => {
 
 test('history database configuration is explicit', () => {
   assert.equal(typeof isConfigured(), 'boolean');
+});
+
+test('Render external PostgreSQL SSL modes stay strict and do not trigger legacy-mode warnings', () => {
+  assert.equal(
+    normalizeDatabaseConnectionString('postgres://user:pass@db.render.com/app?sslmode=require'),
+    'postgres://user:pass@db.render.com/app?sslmode=verify-full'
+  );
+  assert.equal(
+    normalizeDatabaseConnectionString('postgres://user:pass@db.render.com/app?sslmode=verify-ca&application_name=MEGA'),
+    'postgres://user:pass@db.render.com/app?sslmode=verify-full&application_name=MEGA'
+  );
+  assert.equal(
+    normalizeDatabaseConnectionString('postgres://user:pass@internal-host/app'),
+    'postgres://user:pass@internal-host/app'
+  );
+  assert.equal(
+    normalizeDatabaseConnectionString('postgres://user:pass@db.render.com/app?sslmode=disable'),
+    'postgres://user:pass@db.render.com/app?sslmode=disable'
+  );
 });
