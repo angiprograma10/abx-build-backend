@@ -101,6 +101,7 @@ test('free FLUX uses the current Gradio call API and retrieves the generated ima
     assert.equal(calls.some(item => item.url.endsWith('/config')), false);
     assert.equal(calls.some(item => item.url.includes('/gradio_api/queue/join')), false);
     assert.equal(calls.every(item => item.options.headers?.Authorization === 'Bearer test-hf-secret'), true);
+    assert.equal(calls.every(item => item.options.headers?.['X-HF-Authorization'] === 'Bearer test-hf-secret'), true);
   } finally {
     global.fetch = oldFetch;
     if (previous === undefined) delete process.env.HF_TOKEN;
@@ -109,6 +110,70 @@ test('free FLUX uses the current Gradio call API and retrieves the generated ima
     else process.env.HUGGINGFACEHUB_API_TOKEN = previousLegacy;
     if (previousUrl === undefined) delete process.env.MEGA_FREE_IMAGE_SPACE_URL;
     else process.env.MEGA_FREE_IMAGE_SPACE_URL = previousUrl;
+  }
+});
+
+test('free FLUX reports the actual ZeroGPU SSE error and handles CRLF event boundaries', async () => {
+  const previous = process.env.HF_TOKEN;
+  const oldFetch = global.fetch;
+  process.env.HF_TOKEN = 'test-hf-secret';
+  global.fetch = async (url, options = {}) => {
+    if (String(url).endsWith('/gradio_api/call/infer')) {
+      return new Response(JSON.stringify({ event_id: 'quota-event' }), {
+        status: 200, headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (String(url).endsWith('/gradio_api/call/infer/quota-event')) {
+      assert.equal(options.headers?.['X-HF-Authorization'], 'Bearer test-hf-secret');
+      return new Response('event: error\r\ndata: {"error":"ZeroGPU daily quota exceeded"}\r\n\r\n', {
+        status: 200, headers: { 'Content-Type': 'text/event-stream' }
+      });
+    }
+    throw new Error('Unexpected URL: ' + String(url));
+  };
+  try {
+    await assert.rejects(
+      generateFreeImage({ prompt: 'a stylized Roblox stadium' }),
+      error => {
+        assert.equal(error.code, 'MEGA_HF_FLUX_QUOTA');
+        assert.equal(error.phase, 'call-result');
+        assert.match(error.message, /ZeroGPU daily quota exceeded/);
+        return true;
+      }
+    );
+  } finally {
+    global.fetch = oldFetch;
+    if (previous === undefined) delete process.env.HF_TOKEN;
+    else process.env.HF_TOKEN = previous;
+  }
+});
+
+test('free FLUX distinguishes a temporary Space capacity error from a generic inference failure', async () => {
+  const previous = process.env.HF_TOKEN;
+  const oldFetch = global.fetch;
+  process.env.HF_TOKEN = 'test-hf-secret';
+  global.fetch = async url => {
+    if (String(url).endsWith('/gradio_api/call/infer')) {
+      return new Response(JSON.stringify({ event_id: 'busy-event' }), {
+        status: 200, headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (String(url).endsWith('/gradio_api/call/infer/busy-event')) {
+      return new Response('event: error\ndata: "Space is busy; retry later"\n\n', {
+        status: 200, headers: { 'Content-Type': 'text/event-stream' }
+      });
+    }
+    throw new Error('Unexpected URL: ' + String(url));
+  };
+  try {
+    await assert.rejects(
+      generateFreeImage({ prompt: 'a Roblox tree' }),
+      error => error.code === 'MEGA_HF_FLUX_QUEUE'
+    );
+  } finally {
+    global.fetch = oldFetch;
+    if (previous === undefined) delete process.env.HF_TOKEN;
+    else process.env.HF_TOKEN = previous;
   }
 });
 
