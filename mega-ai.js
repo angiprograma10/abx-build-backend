@@ -659,7 +659,7 @@ function extractStructuredActions(parsed) {
   // {"action":"CREATE_PART","properties":{...}} or a flattened action object.
   if (!Array.isArray(actions) && typeof parsed.action === 'string' &&
       /^[A-Z][A-Z0-9_]{2,59}$/.test(parsed.action)) {
-    const action = isPlainObject(parsed.properties) ? { ...parsed.properties } : {};
+    const action = parsed.properties && typeof parsed.properties === 'object' && !Array.isArray(parsed.properties) ? { ...parsed.properties } : {};
     for (const [key, value] of Object.entries(parsed)) {
       if (!['action', 'actions', 'properties', 'reply', 'message', 'text'].includes(key)) {
         action[key] = value;
@@ -859,25 +859,24 @@ function isConversationalRequest(message, buildMode = 'standard') {
   const text = normalizeChatIntentText(message);
   if (!text) return true;
 
-  const implicitRewardRequest = /\\b(?:por cada|cada vez que|cuando)\\b[\\s\\S]{0,120}\\b(?:gana|recibe|suma|obtiene|agrega|anade|pierde|otorga)\\b[\\s\\S]{0,80}\\b(?:coins?|monedas?|puntos?)\\b/;
+  const implicitRewardRequest = /\b(?:por cada|cada vez que|cuando)\b[\s\S]{0,120}\b(?:gana|recibe|suma|obtiene|agrega|anade|pierde|otorga)\b[\s\S]{0,80}\b(?:coins?|monedas?|puntos?)\b/;
   if (implicitRewardRequest.test(text)) return false;
 
   // Conversational openings such as "¿Qué tal si...?" can contain a direct
   // proposal to build. Detect that narrow pattern before the generic question
   // prefix so an actionable proposal is not sent to MEGA CHAT.
-  const collaborativeBuildProposal = /^(?:que tal si|y si|te parece si|hagamos|vamos a)\\b[\\s\\S]{0,100}\\b(?:crea\\w*|constru\\w*|haz\\w*|program\\w*|implement\\w*|agrega\\w*|anade\\w*|modifica\\w*|corrige\\w*|repara\\w*|genera\\w*|disen\\w*|desarroll\\w*|escrib\\w*|pinta\\w*|colorea\\w*|recrea\\w*)\\b/;
+  const collaborativeBuildProposal = /^(?:que tal si|y si|te parece si|hagamos|vamos a)\b[\s\S]{0,100}\b(?:crea\w*|constru\w*|haz\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|pinta\w*|colorea\w*|recrea\w*)\b/;
   if (collaborativeBuildProposal.test(text)) return false;
 
-  const questionPrefix = /^(?:que|como|por que|para que|cual|quien|donde|cuando|cuanto|explica\\b|explicame\\b|dime\\b|me puedes explicar\\b|me podrias explicar\\b|what\\b|how\\b|why\\b|which\\b|who\\b|where\\b|when\\b|tell me\\b|explain\\b)/;
+  const questionPrefix = /^(?:que|como|por que|para que|cual|quien|donde|cuando|cuanto|explica\b|explicame\b|dime\b|me puedes explicar\b|me podrias explicar\b|what\b|how\b|why\b|which\b|who\b|where\b|when\b|tell me\b|explain\b)/;
   if (questionPrefix.test(text)) return true;
 
-  const explicitAction = /\\b(?:crea\\w*|constru\\w*|haz\\w*|program\\w*|implement\\w*|agrega\\w*|anade\\w*|modifica\\w*|corrige\\w*|repara\\w*|arregla\\w*|genera\\w*|disen\\w*|desarroll\\w*|escrib\\w*|elimina\\w*|quita\\w*|mueve\\w*|pinta\\w*|colorea\\w*|optimiza\\w*|actualiza\\w*|configura\\w*|recrea\\w*|build\\w*|create\\w*|make\\w*|write\\w*|fix\\w*|repair\\w*|implement\\w*|design\\w*|generate\\w*|develop\\w*|add\\w*)\\b/;
-  const delegatedAction = /\\b(?:puedes|podrias|me ayudas a|quiero que|necesito que|me puedes|me podrias)\\b[\\s\\S]{0,100}\\b(?:crear|construir|hacer|programar|implementar|agregar|anadir|modificar|corregir|reparar|arreglar|generar|disenar|desarrollar|escribir)\\b/;
-  const requestedArtifact = /\\b(?:quiero|necesito|dame)\\s+(?:un|una|el|la)?\\s*(?:script|sistema|modelo|casa|mapa|menu|interfaz|tienda|juego|obby|arbol|animal|boton|panel)\\b/;
+  const explicitAction = /\b(?:crea\w*|constru\w*|haz\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|arregla\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|elimina\w*|quita\w*|mueve\w*|pinta\w*|colorea\w*|optimiza\w*|actualiza\w*|configura\w*|recrea\w*|build\w*|create\w*|make\w*|write\w*|fix\w*|repair\w*|implement\w*|design\w*|generate\w*|develop\w*|add\w*)\b/;
+  const delegatedAction = /\b(?:puedes|podrias|me ayudas a|quiero que|necesito que|me puedes|me podrias)\b[\s\S]{0,100}\b(?:crear|construir|hacer|programar|implementar|agregar|anadir|modificar|corregir|reparar|arreglar|generar|disenar|desarrollar|escribir)\b/;
+  const requestedArtifact = /\b(?:quiero|necesito|dame)\s+(?:un|una|el|la)?\s*(?:script|sistema|modelo|casa|mapa|menu|interfaz|tienda|juego|obby|arbol|animal|boton|panel)\b/;
   if (explicitAction.test(text) || delegatedAction.test(text) || requestedArtifact.test(text)) return false;
   return true;
-}
-function normalizeHistory(history) {
+}function normalizeHistory(history) {
   if (!Array.isArray(history)) return [];
   // Preserve a wider recent conversation window so MEGA can assimilate decisions,
   // names and corrections without replaying the entire chat payload.
