@@ -2127,7 +2127,7 @@ async function generateMegaResponse({
   projectContext = '',
   systemInstruction,
   signal,
-  maxActions = 30,
+  maxActions = 40,
   onProgress = () => {},
   visualImageBase64 = ''
 }) {
