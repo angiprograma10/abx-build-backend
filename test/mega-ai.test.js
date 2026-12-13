@@ -60,10 +60,10 @@ test('publishes five MEGA specialists and hides internal inference credentials',
     assert.equal(mega.getMegaTier('mega-go').qaPasses, 2);
     assert.equal(mega.getMegaTier('mega-max').qaPasses, 2);
     assert.ok(mega.getMegaTier('mega-lite').specialistTokens >= 6500);
-    assert.ok(mega.getMegaTier('mega-lite-2').specialistTokens > mega.getMegaTier('mega-lite').specialistTokens);
+    assert.ok(mega.getMegaTier('mega-lite').specialistTokens > mega.getMegaTier('mega-lite-2').specialistTokens);
     assert.ok(mega.getMegaTier('mega-lite-3-5').specialistTokens > mega.getMegaTier('mega-lite-2').specialistTokens);
     assert.ok(mega.getMegaTier('mega-go').specialistTokens >= mega.getMegaTier('mega-lite-3-5').specialistTokens);
-    assert.equal(mega.getMegaTier('mega-lite').maxActions, 24);
+    assert.equal(mega.getMegaTier('mega-lite').maxActions, 40);
     assert.equal(mega.getMegaTier('mega-lite-2').maxActions, 32);
     assert.equal(mega.getMegaTier('mega-lite-3-5').maxActions, 40);
     assert.equal(mega.getMegaTier('mega-go').maxActions, 40);
@@ -134,7 +134,7 @@ test('routes MEGA Lite through the director and coordinates the selected special
       result.agentTrace.map(agent => agent.specialist),
       ['mega-build', 'mega-scripting']
     );
-    assert.match(requests[0].contents.at(-1).parts[0].text, /Máximo 3 tareas/);
+    assert.match(requests[0].contents.at(-1).parts[0].text, /Máximo 5 tareas/);
     assert.deepEqual(result.actions, []);
   } finally {
     global.fetch = oldFetch;
@@ -905,8 +905,8 @@ test('compacts oversized specialist output internally instead of asking the user
   delete process.env.MEGA_INFERENCE_URL;
   process.env.GEMINI_API_KEY = 'temporary-test-key';
   process.env.MEGA_BOOTSTRAP_MODEL = 'gemini-3.6-flash';
-  const oversized = Array.from({length:25}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
-  const compacted = Array.from({length:24}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
+  const oversized = Array.from({length:45}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
+  const compacted = Array.from({length:40}, (_,i) => ({type:'CREATE_PART',name:'Piece'+i,parent:'Workspace',size:[2,2,2],position:[i*3,2,0]}));
   const prompts = [];
   const responses = [
     {reply:'Preparé las piezas.',actions:oversized},
@@ -930,7 +930,7 @@ test('compacts oversized specialist output internally instead of asking the user
     assert.equal(prompts.length,2);
     assert.match(prompts[1].contents.at(-1).parts[0].text,/INTEGRACIÓN INTERNA OBLIGATORIA/);
     assert.equal(prompts.some(prompt => /AUDITORÍA FINAL INTEGRAL/.test(prompt.contents.at(-1).parts[0].text)), false);
-    assert.equal(result.actions.length,24);
+    assert.equal(result.actions.length,40);
     assert.equal(result.reply,'Integré las piezas dentro del límite.');
   } finally {
     global.fetch = oldFetch;
