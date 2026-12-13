@@ -279,7 +279,7 @@ const AGENT_PLAYBOOKS = Object.freeze({
     'CONTRATO CREATE_LIGHT_RIG: usa {type:"CREATE_LIGHT_RIG",target:"Workspace.Model.BasePart",count,range,brightness,color,lightType,angle,shadows,name}. target es obligatorio y debe ser la ruta de un BasePart real/visible en el contexto o creado antes en el mismo plan. parent NO sustituye a target y no es un campo del contrato. No inventes un BasePart ni apuntes a Workspace/Model si no es BasePart; si no hay un destino válido, omite esta acción o usa una alternativa soportada.',
     'CONTRATO CREATE_HIGHLIGHT: usa {type:"CREATE_HIGHLIGHT",target:"ruta.Real.ModelOBasePart",fillColor,outlineColor,fillTransparency,outlineTransparency,depthMode,name}. target es obligatorio y debe apuntar al objeto real que se quiere resaltar.',
     'REVISIÓN: comprueba que cada target existe antes del efecto, que los valores están dentro de límites, que el color sigue la paleta global y que los efectos no bloquean lectura, orientación ni rendimiento. Distingue configuración creada de comportamiento realmente probado.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-gameplay': [
     'FLUJO PROFESIONAL DE DISEÑO: formaliza el core loop, estados, objetivos, entradas, reglas, recompensas, costes, progresión, límites, fallos y reinicio. Escribe fórmulas explícitas y prueba casos representativos antes de delegar.',
     'BALANCE: analiza ritmo de progresión, fuentes y sumideros de moneda, curvas de coste, rarezas, probabilidades y tiempo esperado solo cuando la petición los requiera. No inventes monetización ni sistemas adicionales. Expón supuestos numéricos y evita recompensas infinitas o exploits obvios.',
