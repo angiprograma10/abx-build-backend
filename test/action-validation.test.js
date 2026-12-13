@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAction, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities, validPluginFeatures, resolveTrustProxyHops } = require('../server');
+const { validateAction, describeActionValidationFailure, normalizeBrickColor, normalizeMaterialName, normalizePartShape, validPath, validClientId, validCode, validPluginVersion, validPluginCapabilities, validPluginFeatures, resolveTrustProxyHops } = require('../server');
 
 test('IMPORT_TOOLBOX_ASSET accepts only a real numeric ID and a valid project parent', () => {
   const action = validateAction({
@@ -36,6 +36,33 @@ test('normalizes Roblox material and part-shape names case-insensitively', () =>
   assert.equal(normalizeMaterialName('CONCRETE'), 'Concrete');
   assert.equal(normalizePartShape('corner wedge'), 'CornerWedge');
   assert.equal(normalizePartShape('wedge'), 'Wedge');
+});
+
+test('CREATE_LIGHT_RIG requires an exact BasePart target path; parent is not a substitute', () => {
+  const valid = validateAction({
+    type: 'CREATE_LIGHT_RIG',
+    target: 'Workspace.LampBase',
+    count: 4,
+    range: 32,
+    brightness: 1.8,
+    color: [255, 145, 55],
+    lightType: 'PointLight',
+    shadows: true,
+    name: 'LampRig'
+  });
+  assert.ok(valid);
+  assert.equal(valid.target, 'Workspace.LampBase');
+  assert.equal(valid.count, 4);
+
+  const invalid = {
+    type: 'CREATE_LIGHT_RIG',
+    parent: 'Workspace',
+    count: 4,
+    brightness: 1.8,
+    color: [255, 145, 55]
+  };
+  assert.equal(validateAction(invalid), null);
+  assert.equal(describeActionValidationFailure(invalid), 'CREATE_LIGHT_RIG_missing_required_target');
 });
 
 test('CREATE_PART preserves requested color, material and shape casing', () => {
