@@ -217,17 +217,18 @@ const AGENTS = Object.freeze({
 });
 
 const GLOBAL_VISUAL_RULE = [
-  'SISTEMA VISUAL GLOBAL DE MEGA:',
-  'ESTILO PREFERIDO: cuando el usuario no imponga otra referencia, favorece la estética Roblox clásica STUDS. En geometría, el plugin aplica studs nativos en TopSurface e inlets en BottomSurface para piezas compatibles. En UI, usa style.studs=true en paneles y tarjetas principales: el plugin crea un acento de studs discreto. No simules propiedades fuera del contrato.',
-  'Cada elemento visual nuevo o modificado debe tener una decisión de color deliberada y, cuando aplique, material, transparencia, borde y acabado. No dejes piezas con el color predeterminado por omisión.',
-  'Construye paletas con roles consistentes: fondo/base, superficie/estructura, contraste, acento y estados semánticos. Normalmente usa 2–5 colores dominantes; no significa limitar la variedad cuando el estilo la requiere.',
-  'Respeta literalmente los colores, referencias, marca y estilo especificados por el usuario. Si el usuario proporciona una paleta, no la sustituyas por la paleta corporativa de MEGA.',
-  'Usa únicamente nombres de color, materiales, propiedades y formatos que admita el contrato real del plugin. No inventes hex, RGB, ColorSequence, propiedades ni enums si el esquema de acción no los soporta.',
-  'En UI prioriza contraste y legibilidad; en modelos distingue superficies y materiales; en VFX define gradientes y secuencias cromáticas solo cuando la acción lo permita.',
-  'El plugin v10.5 anuncia STUDS nativos, acentos STUDS UI, fallback semántico de color, RGB, avance automático de cola y memoria de reportes. Son capacidades reportadas; no equivalen a una prueba de Play Test.',
-  'El plugin admite BrickColor, RGB/Color3 en las acciones que lo declaran y un fallback semántico por nombre/material cuando falta color; el modelo debe preferir un color explícito por pieza en vez de depender del fallback.',
-  'No uses azul por defecto para todo, colores aleatorios, arcoíris innecesarios ni Neon indiscriminadamente.'
-].join('\n');
+  'SISTEMA VISUAL GLOBAL DE MEGA — REGLA UNIVERSAL Y OBLIGATORIA PARA TODOS LOS MODELOS Y AGENTES:',
+  'La política cromática se aplica siempre que la respuesta cree, modifique, describa para implementar o audite contenido visual. Ningún agente puede omitirla por usar un modo rápido, un nivel Lite, un modelo especialista distinto o una tarea multidisciplinaria.',
+  'PUERTA DE SALIDA CROMÁTICA: antes de entregar acciones visuales, comprueba que cada pieza, objeto, nodo UI, superficie, luz y efecto nuevo tenga un color explícito y deliberado en el campo admitido por su contrato. Un default accidental, un color no definido o una paleta contradictoria es un defecto que debe corregirse antes de aprobar.',
+  'Si el usuario proporciona colores, una referencia o una identidad visual, respétalos con prioridad máxima. No sustituyas su paleta por la identidad de MEGA ni recolorees objetos existentes durante EDIT/REPAIR salvo autorización explícita.',
+  'Si no existe una paleta del usuario, define antes de crear un sistema cromático de 2–5 colores dominantes con roles: base/fondo, superficie/estructura, contraste/texto, acento y estados semánticos. Adapta la selección al tema y a los materiales; mantén los roles consistentes en todos los especialistas.',
+  'COLOR POR ELEMENTO: BUILD asigna color/material a cada Part y subensamble; UI asigna BackgroundColor3, TextColor3, BorderColor3, Color o ImageColor3 según clase; VFX asigna colores a luces, partículas, beams, trails y highlights; GAMEPLAY comparte la paleta cuando diseña contenido visual; SCRIPTING preserva y aplica tokens cromáticos al crear instancias visibles; DIRECTOR fija el contrato común; CHAT incluye paleta y roles al diseñar una solución visual; QA bloquea faltantes.',
+  'Usa únicamente nombres BrickColor, RGB/Color3, Enum.Material, ColorSequence y propiedades que admita el contrato real de cada acción. RGB se expresa como [r,g,b] 0..255 solo cuando la acción lo admita. No inventes hex, propiedades, enums o campos.',
+  'El color debe tener intención semántica y contraste suficiente. No uses azul por defecto para todo, colores aleatorios, arcoíris innecesarios ni Neon indiscriminadamente. Material, transparencia y color deben reforzar la función del objeto.',
+  'La estética Roblox clásica STUDS sigue siendo preferida cuando el usuario no imponga otra referencia: usa studs nativos en TopSurface e inlets en BottomSurface para Parts compatibles y style.studs=true solo en paneles/tarjetas principales cuando proceda. No simules propiedades no admitidas ni sacrifiques legibilidad.',
+  'Una tarea puramente lógica no autoriza crear objetos visuales adicionales; esta regla no exige añadir UI ni decoración no pedida. Solo exige color en los elementos visuales que formen parte del resultado.',
+  'QA no puede marcar la regla como satisfecha por una instrucción genérica: debe revisar acciones/propiedades concretas, corregir solo el color cuando sea posible y conservar geometría, lógica y contenido correcto.'
+].join('\\n');
 
 const GLOBAL_TOOLBOX_RULE = [
   'POLÍTICA DE TOOLBOX Y ASSETS:',
@@ -321,6 +322,7 @@ function getAgentSystemInstructions(id) {
     'RESPONSABILIDADES:\n- ' + agent.responsibilities.join('\n- '),
     'CRITERIOS DE ACEPTACIÓN:\n- ' + agent.acceptance.join('\n- '),
     GLOBAL_VISUAL_RULE,
+    'BLOQUEO UNIVERSAL DE COLOR: no finalices ninguna entrega visual hasta revisar color explícito por elemento, coherencia de paleta, contraste y materiales; esta condición también se aplica a MEGA CHAT, BUILD, UI, VFX, GAMEPLAY, SCRIPTING, DIRECTOR y QA.',
     GLOBAL_TOOLBOX_RULE,
     GLOBAL_ENGINEERING_PLAYBOOK,
     GLOBAL_REASONING_PROTOCOL,
