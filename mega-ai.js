@@ -1987,27 +1987,65 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     visualImageBase64
   });
   const rawOptions = Array.isArray(generated.parsed.designOptions) ? generated.parsed.designOptions : [];
-  const safeOptions = rawOptions.slice(0, 3).map((item, index) => {
-    const palette = Array.isArray(item?.palette) ? item.palette.slice(0, 3).map(color =>
-      typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null
-    ) : [];
-    if (palette.length !== 3 || palette.some(color => !color)) return null;
-    const preview = ['structure', 'environment', 'ui', 'organic'].includes(item?.preview) ? item.preview : 'structure';
+  const fallbackThemes = [
+    { title: 'Propuesta contemporánea', style: 'Limpia y equilibrada', description: 'Composición clara, volúmenes bien jerarquizados y una silueta fácil de leer.', palette: ['#183153', '#d9e4ef', '#ff8a3d'], preview: 'structure' },
+    { title: 'Propuesta orgánica', style: 'Cálida y natural', description: 'Formas más suaves, materiales con textura y una composición acogedora.', palette: ['#496b56', '#d5bd98', '#49382b'], preview: 'organic' },
+    { title: 'Propuesta geométrica', style: 'Moderna y expresiva', description: 'Geometría marcada, contrastes medidos y una distribución visual distintiva.', palette: ['#242a46', '#4b83bc', '#f3b35e'], preview: 'environment' }
+  ];
+  const sourceText = String(message || '');
+  const explicitHex = [...sourceText.matchAll(/#[0-9a-fA-F]{6}/g)].map(match => match[0]).slice(0, 3);
+  const colorWords = [
+    ['azul', '#2785ff'], ['blue', '#2785ff'], ['naranja', '#ff872e'], ['orange', '#ff872e'],
+    ['rojo', '#ef4444'], ['red', '#ef4444'], ['verde', '#22c55e'], ['green', '#22c55e'],
+    ['morado', '#8b5cf6'], ['purple', '#8b5cf6'], ['rosa', '#ec4899'], ['pink', '#ec4899'],
+    ['amarillo', '#facc15'], ['yellow', '#facc15'], ['turquesa', '#14b8a6'], ['teal', '#14b8a6'],
+    ['cafe', '#8b5e3c'], ['marron', '#8b5e3c'], ['brown', '#8b5e3c'], ['gris', '#64748b'], ['gray', '#64748b']
+  ];
+  const normalizedPrompt = sourceText.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const explicitNamed = colorWords.filter(([word]) => normalizedPrompt.includes(word)).map(([, color]) => color);
+  const requestedPalette = [...new Set(explicitHex.length ? explicitHex : explicitNamed)].slice(0, 3);
+  const isUiRequest = /interfaz|hud|menu|pantalla|boton|inventario|dashboard|ui/i.test(normalizedPrompt);
+  const safeOptions = [0, 1, 2].map(index => {
+    const item = rawOptions[index] && typeof rawOptions[index] === 'object' ? rawOptions[index] : {};
+    const fallback = fallbackThemes[index];
+    const proposedPalette = Array.isArray(item.palette) ? item.palette.slice(0, 3) : [];
+    const validPalette = proposedPalette.length === 3 &&
+      proposedPalette.every(color => typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color));
+    const palette = validPalette
+      ? proposedPalette
+      : requestedPalette.length >= 2
+        ? [...requestedPalette, '#e8edf4'].slice(0, 3)
+        : requestedPalette.length === 1
+          ? [requestedPalette[0], fallback.palette[1], fallback.palette[2]]
+          : fallback.palette;
+    const title = typeof item.title === 'string' && item.title.trim()
+      ? item.title.trim()
+      : fallback.title;
+    const style = typeof item.style === 'string' && item.style.trim()
+      ? item.style.trim()
+      : fallback.style;
+    const description = typeof item.description === 'string' && item.description.trim()
+      ? item.description.trim()
+      : fallback.description + ' Se mantiene el objetivo original: ' + sourceText.slice(0, 180);
+    const preview = ['structure', 'environment', 'ui', 'organic'].includes(item.preview)
+      ? item.preview
+      : isUiRequest ? 'ui' : fallback.preview;
+    const imagePrompt = typeof item.imagePrompt === 'string' && item.imagePrompt.trim()
+      ? item.imagePrompt.trim().slice(0, 1600)
+      : 'Create the exact subject requested by the user: ' + sourceText.slice(0, 1200) +
+        '. Visual direction: ' + title + ', ' + style + '. ' + description +
+        '. Preserve the specified colors and do not add unrelated objects.';
     return {
       id: 'option-' + (index + 1),
-      title: String(item?.title || ('Propuesta ' + (index + 1))).slice(0, 64),
-      style: String(item?.style || 'Diseño MEGA').slice(0, 64),
-      description: String(item?.description || '').slice(0, 420),
-      imagePrompt: typeof item?.imagePrompt === 'string' ? item.imagePrompt.trim().slice(0, 1600) : '',
+      title: title.slice(0, 64),
+      style: style.slice(0, 64),
+      description: description.slice(0, 420),
+      imagePrompt,
       palette,
-      preview
+      preview,
+      designSource: item.title && item.description ? 'model' : 'structured-fallback'
     };
-  }).filter(Boolean);
-  if (safeOptions.length !== 3) {
-    const error = new Error('MEGA no generó tres propuestas visuales con paletas válidas.');
-    error.code = 'MEGA_DESIGN_OPTIONS_INVALID';
-    throw error;
-  }
+  });
   // Each proposal has an independent ZeroGPU image attempt. A failure in one
   // Space inference must not cancel the other two visual references.
   let readyImages = 0;
