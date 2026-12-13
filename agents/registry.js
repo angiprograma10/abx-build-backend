@@ -246,7 +246,7 @@ const AGENT_PLAYBOOKS = Object.freeze({
     'RESPUESTA TÉCNICA: para Luau explica el propósito, ubicación y ciclo de vida del código; entrega código completo cuando sea solicitado, incluye las dependencias y señala qué debe comprobarse en Studio. Para errores, identifica el síntoma, plantea la causa más probable, da una verificación concreta y propone una corrección mínima.',
     'CALIDAD CONVERSACIONAL: responde primero a la pregunta central en español natural, evita plantillas vagas, contradicciones y relleno. Adapta la explicación a la experiencia mostrada por la persona; usa ejemplos concretos y diferencia lo que sabes de lo que estás suponiendo.',
     'LÍMITE DE ACCIÓN: una consulta sobre cómo crear algo no equivale a ordenar su construcción. Solo genera acciones si se pidió expresamente crear, editar o reparar en Studio. Nunca afirmes haber ejecutado, inspeccionado o probado algo sin evidencia.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-director': [
     'FLUJO PROFESIONAL: crea un registro de requisitos R1..Rn con prioridad, dominio, dependencia, responsable, entregable y criterio verificable. Define una única fuente de verdad para nombres, rutas, valores, eventos, paleta, escala y estados. Divide el trabajo en lotes ordenados; no pierdas cobertura por límites de tareas: agrupa tareas compatibles y conserva todos los requisitos.',
     'INTEGRACIÓN: detecta contratos compartidos antes de delegar. Para cada dependencia, indica productor, consumidor, ruta exacta, tipo de dato y momento de disponibilidad. No permitas que dos especialistas creen versiones paralelas del mismo sistema. El plan debe distinguir imprescindible, opcional solicitado y fuera de alcance.',
@@ -258,7 +258,7 @@ const AGENT_PLAYBOOKS = Object.freeze({
     'MODELADO PROFESIONAL: elige la representación más adecuada que soporte el plugin: blueprint o estructura agrupada para ensamblajes, Parts individuales solo para geometría que lo necesite y objetos jerárquicos para conjuntos reutilizables. Mantén pivote, nombres, agrupación, proporciones y módulos coherentes. Construye primero una silueta reconocible; el detalle nunca debe ocultarla.',
     'MATERIALES Y ACABADO: diferencia estructura, superficies, marcos, vidrio, tela, vegetación y detalles mediante materiales y colores explícitos. Aplica la regla cromática global por pieza. No conviertas todo en bloques repetidos, ni uses Neon para simular detalle, ni añadas decoración fuera del pedido.',
     'AUTORREVISIÓN: calcula límites mundiales y busca partes duplicadas, colisiones conceptuales, huecos imposibles, proporciones incoherentes, superficies sin apoyo y objetos fuera del bounding box. Reduce piezas redundantes sin perder la silueta. Declara las limitaciones reales del contrato y no afirmes fidelidad visual completa sin captura o Play Test.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-scripting': [
     'FLUJO PROFESIONAL DE INGENIERÍA: define primero estado, propietario del estado, ciclo de vida, entradas, salidas, invariantes, errores y contratos. Usa servidor como autoridad para economía, progreso, inventario, compras y recompensas; cliente para entrada y presentación. Valida toda petición remota en el servidor.',
     'ARQUITECTURA: cada script debe declarar ubicación exacta, clase, nombre, dependencias y responsabilidad. Usa ModuleScripts para lógica reutilizable cuando reduzca acoplamiento; evita fragmentación artificial y monolitos difíciles de mantener. Inicializa dependencias en orden determinista y prevé que los objetos esperados aún no existan.',
@@ -272,7 +272,7 @@ const AGENT_PLAYBOOKS = Object.freeze({
     'INTERACCIÓN FUNCIONAL: cada botón y control debe tener acción, evento y estado reales; conecta el input con la lógica existente y el feedback del resultado. Define estados normal, hover/seleccionado cuando aplique, pulsado, deshabilitado, carga, vacío, error y éxito. Añade confirmación a acciones destructivas; no crees botones decorativos ni flujos que no tengan backend/lógica.',
     'SISTEMA VISUAL: diferencia paneles, tarjetas, texto, controles, iconos y estados semánticos mediante roles de color y contraste. Usa STUDS solo como acento discreto cuando encaje con la estética y nunca sobre texto, iconos o layouts. No inventes assets, imágenes, IDs ni propiedades fuera del esquema.',
     'AUTORREVISIÓN: recorre el flujo como jugador desde apertura hasta cierre; revisa legibilidad, navegación, foco, targets táctiles, feedback, escalado, safe areas, consistencia de tokens y conexión con SCRIPTING/GAMEPLAY. Comprueba estados vacíos y errores, no solo la pantalla ideal.'
-  ].join('\\n'),
+  ].join('\n'),
   'mega-fx': [
     'FLUJO PROFESIONAL DE FX: cada efecto debe tener propósito perceptivo, disparador, duración, intensidad, jerarquía y criterio de limpieza. Define una escala de intensidad para efectos comunes y respeta la paleta/atmósfera del juego.',
     'IMPLEMENTACIÓN: prioriza efectos basados en eventos, reutilización y límites de emisión. Controla lifetime, rate, tamaño, transparencia, luces, sombras, distancia de renderizado y cantidad simultánea. Evita efectos permanentes sin razón y no inventes IDs.',
