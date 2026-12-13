@@ -453,6 +453,10 @@ test('MEGA separates conversation from explicit Roblox Studio work', () => {
   assert.equal(isConversationalRequest('Crea una tienda en Roblox.'), false);
   assert.equal(isConversationalRequest('Puedes crear un sistema de monedas?'), false);
   assert.equal(isConversationalRequest('Necesito un script de monedas.'), false);
+  assert.equal(isConversationalRequest('¿Qué tal si construyes una base para mi juego?'), false);
+  assert.equal(isConversationalRequest('¿Qué tal si me haces una tienda?'), false);
+  assert.equal(isConversationalRequest('¿Cómo crear una tienda en Roblox?'), true);
+  assert.equal(isConversationalRequest('¿Qué puedes hacer por mí?'), true);
   assert.equal(isConversationalRequest('Crea el juego completo.', 'full-game'), false);
 });
 
@@ -511,6 +515,52 @@ test('MEGA chat uses one short Gemini request with minimal reasoning and no buil
     assert.doesNotMatch(capturedBody.systemInstruction.parts[0].text, /CONTRATO DE ACCIONES DEL PLUGIN/i);
     assert.equal(result.reply, 'RemoteEvent permite comunicar cliente y servidor.');
     assert.deepEqual(result.actions, []);
+    assert.equal(result.agentTrace[0].specialist, 'mega-chat');
+  } finally {
+    global.fetch = oldFetch;
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test('MEGA CHAT safely handles a legacy single-action JSON response without claiming Studio changes', async () => {
+  const keys = [
+    'MEGA_INFERENCE_URL', 'MEGA_INFERENCE_MODE', 'MEGA_ALLOW_GEMINI_FALLBACK',
+    'GEMINI_API_KEY', 'MEGA_QUICK_CHAT_MODEL', 'MEGA_BOOTSTRAP_MODEL',
+    'MEGA_BOOTSTRAP_FALLBACK_MODELS', 'GEMINI_MODEL'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  process.env.MEGA_INFERENCE_MODE = 'gemini-bootstrap';
+  process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'true';
+  process.env.GEMINI_API_KEY = 'temporary-test-key';
+  process.env.MEGA_QUICK_CHAT_MODEL = 'gemini-3.5-flash-lite';
+  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = '';
+  delete process.env.MEGA_INFERENCE_URL;
+  delete process.env.MEGA_BOOTSTRAP_MODEL;
+  delete process.env.GEMINI_MODEL;
+  global.fetch = async () => new Response(JSON.stringify({
+    candidates: [{
+      content: { parts: [{ text: JSON.stringify({
+        action: 'CREATE_PART',
+        properties: { name: 'Part', shape: 'Block', size: [4, 1, 4], position: [0, 4, 0] }
+      }) }] }
+    }]
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+  try {
+    const result = await generateMegaResponse({
+      selectedModel: 'mega-lite',
+      message: '¿Qué es una Part en Roblox?',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      signal: undefined
+    });
+    assert.deepEqual(result.actions, []);
+    assert.match(result.reply, /No se aplicaron cambios/i);
     assert.equal(result.agentTrace[0].specialist, 'mega-chat');
   } finally {
     global.fetch = oldFetch;
