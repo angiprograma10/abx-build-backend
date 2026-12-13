@@ -83,11 +83,11 @@ test('agent modules expose stable specialist ids', () => {
 
 test('every MEGA agent receives a production playbook with concrete role-specific gates', () => {
   const roles = {
-    'mega-chat': /clasifica primero conversación/i,
+    'mega-chat': /CLASIFICA PRIMERO CONVERSACIÓN/i,
     'mega-director': /registro de requisitos R1/i,
     'mega-build': /CONTROL GEOMÉTRICO/i,
     'mega-scripting': /ROBUSTEZ/i,
-    'mega-ui': /INTERACCIÓN/i,
+    'mega-ui': /INTERACCIÓN FUNCIONAL/i,
     'mega-fx': /propósito perceptivo/i,
     'mega-gameplay': /BALANCE/i,
     'qa': /PUERTAS DE CALIDAD/i
