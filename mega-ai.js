@@ -1952,7 +1952,7 @@ function isVisualDesignRequest(message) {
   const text = String(message || '');
   const visualNoun = /\b(mapa|casa|base|obby|juego|edificio|torre|estadio|cancha|campo|castillo|escenario|interfaz|hud|men[uú]|pantalla|bot[oó]n|inventario|dashboard|fachada|decoraci[oó]n|[aá]rbol|animal(?:es)?|mascota|personaje|robot|veh[ií]culo|puente|carretera|plataforma|terreno|isla|pista|parque|plaza|puerta|habitaci[oó]n|mueble|paisaje|portal|estructura|modelo 3d|modelo visual|tienda visual|f[uú]tbol)\b/i;
   const visualAction = /\b(construye|construir|diseña|diseñar|modela|modelar|decora|decorar|arma|monta|crea|crear|genera|generar|hazme|hacer|agrega|añade)\b/i;
-  const codeOnly = /\b(script|scripts|luau|c[oó]digo|remoteevent|datastore|leaderstats|variable|funci[oó]n)\b|sistema de monedas|econom[ií]a|recompensas?|progresi[oó]n/i;
+  const codeOnly = /\b(script|scripts|luau|c[oó]digo|remoteevent|datastore|leaderstats|variable|funci[oó]n|monedas?)\b|sistema de monedas|econom[ií]a|recompensas?|progresi[oó]n/i;
   return visualNoun.test(text) || (visualAction.test(text) && !codeOnly.test(text));
 }
 
