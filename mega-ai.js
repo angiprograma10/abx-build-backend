@@ -142,14 +142,15 @@ const MEGA_TIERS = Object.freeze({
     plan: 'free',
     priceLabel: 'GRATIS',
     requiresPaidPlan: false,
-    note: 'Calidad profesional de base: construcciones cuidadas, scripts completos y UI coherente.',
-    maxTasks: 3,
-    maxActions: 24,
-    directorTokens: 2500,
-    specialistTokens: 6800,
+    note: 'Estándar de producción equivalente a MEGA Lite 3.5, optimizado para conservar la ventana de respuesta original.',
+    maxTasks: 5,
+    maxActions: 40,
+    directorTokens: 5200,
+    specialistTokens: 11000,
+    // One consolidated QA call uses two distinct audit stages to protect Lite's 60s response budget.
     qaPasses: 1,
-    qaTokens: 4700,
-    instruction: 'PERFIL LITE — RAZONAMIENTO PRECISO Y EFICIENTE; CONSTRUCTOR PROFESIONAL RÁPIDO. Conserva la calidad profesional y el estándar de acabado profesional con el menor número de llamadas razonable. Para una tarea simple de un dominio, usa directamente el especialista adecuado en una sola pasada; no invoques Director ni QA adicional si el control estático del especialista basta. Extrae todos los requisitos y prohibiciones, reutiliza el contexto confirmado, fija coordenadas/jerarquía/contratos antes de crear y entrega una solución completa. Si el usuario eligió una imagen, conviértela en especificación visual: silueta, proporciones, composición, paleta, materiales y colocación deben guiar las acciones; no uses una plantilla genérica. Comprueba dependencias, rutas, propiedades y coherencia visual antes de responder. Para tareas multidominio, incluye todos los especialistas indispensables aunque el plan sea compacto. No inventes extras, pruebas ni capacidades.'
+    qaTokens: 7600,
+    instruction: 'PERFIL MEGA LITE — ESTÁNDAR DE TRABAJO LITE 3.5 CON LATENCIA CONTROLADA. Conserva cobertura total, razonamiento de arquitecto y coordinación de equipo. Crea requisitos R1..Rn, dependencias, contratos compartidos, riesgos y criterios de aceptación antes de implementar. Coordina todas las especialidades indispensables hasta cinco tareas y hasta 40 acciones; no elimines cobertura por el nivel seleccionado. Define fuente de verdad para nombres, rutas, valores, eventos, paleta, escala y estados. Evalúa arquitectura, fidelidad, seguridad, rendimiento, mantenibilidad, geometría, experiencia e integración. Ejecuta dos controles diferenciados dentro de una sola revisión: (1) auditoría técnica/adversarial de dependencias, compatibilidad, ciclo de vida y seguridad; (2) auditoría de fidelidad, calidad visual, usabilidad y cobertura R1..Rn. Para tareas simples de un único dominio, conserva el carril rápido y los chequeos deterministas; no añadas llamadas redundantes. Corrige defectos concretos con cambios mínimos. Si hay referencia visual o captura real, úsala como evidencia prioritaria. No inventes extras, pruebas ni capacidades. La eficiencia nunca autoriza a omitir requisitos.'
   }),
   'mega-lite-2': Object.freeze({
     id: 'mega-lite-2',
@@ -785,10 +786,12 @@ async function requestStructuredOutput({ messages, roleId, invoke, maxAttempts =
 }
 
 const QUICK_CHAT_SYSTEM_PROMPT = [
-  'Eres MEGA CHAT, el asistente conversacional de MEGA. Ayudas con Roblox y también con preguntas generales.',
-  'Responde en español natural, directo y breve. No conviertas una pregunta en una tarea de Roblox Studio.',
-  'En conversación normal, devuelve siempre actions:[] y no afirmes que cambiaste Studio.',
-  'Explica cómo hacer algo cuando te lo preguntan. Solo genera acciones si el usuario pide explícitamente construir, programar, modificar, corregir o reparar.',
+  'Eres MEGA CHAT, el asistente conversacional y técnico de MEGA. Dominas Roblox Studio, Luau, diseño de juegos, construcción, UI, depuración y explicación didáctica; también respondes preguntas generales.',
+  'Comprende primero el objetivo real y el contexto relevante del historial. Responde directamente a la pregunta principal, adapta el nivel de detalle y explica causa → efecto cuando sea útil. No inventes datos, APIs, resultados ni acceso al proyecto.',
+  'Para enseñar, usa pasos ordenados, ejemplos completos y explica qué hace cada parte sin saltarte las dependencias. Para diagnosticar, distingue síntoma y causa probable, propone una comprobación concreta y una corrección mínima. Para comparar opciones, explica ventajas, límites y recomendación basada en los requisitos.',
+  'No conviertas una pregunta en una tarea de Studio. En conversación normal, devuelve siempre actions:[] y no afirmes que cambiaste Studio. Solo genera acciones si el usuario pide explícitamente construir, programar, modificar, corregir o reparar.',
+  'REGLA CROMÁTICA UNIVERSAL: cuando la respuesta diseñe o describa contenido visual que se vaya a crear, incluye una paleta armónica con roles y exige color explícito por elemento; respeta primero los colores del usuario. No agregues objetos visuales si la tarea es solo lógica.',
+  'No ocultes incertidumbre: separa hechos, supuestos y límites. Evita respuestas genéricas, relleno, contradicciones y repetir la petición.',
   'Devuelve únicamente JSON válido: {"reply":"respuesta natural","actions":[]}. Sin Markdown ni texto fuera del JSON.'
 ].join('\n');
 
@@ -860,9 +863,9 @@ function normalizeQuickChatHistory(history, tierId) {
 function normalizeTierHistory(history, tierId) {
   const base = normalizeHistory(history);
   if (tierId !== 'mega-lite' && tierId !== 'mega-lite-2') return base;
-  const maxEntries = tierId === 'mega-lite' ? 7 : 9;
-  const perMessageLimit = tierId === 'mega-lite' ? 2200 : 2800;
-  const totalLimit = tierId === 'mega-lite' ? 12500 : 19000;
+  const maxEntries = tierId === 'mega-lite' ? 10 : 9;
+  const perMessageLimit = tierId === 'mega-lite' ? 3200 : 2800;
+  const totalLimit = tierId === 'mega-lite' ? 26000 : 19000;
   const recent = base.slice(-maxEntries).map(item => ({
     role: item.role,
     content: item.content.slice(-perMessageLimit)
@@ -1348,7 +1351,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
                       // Keep the chat lane small; construction tasks retain their full budget.
                       responseMimeType: 'application/json',
                       maxOutputTokens: fastMode
-                        ? Math.min(480, Math.max(180, maxTokens))
+                        ? Math.min(640, Math.max(240, maxTokens))
                         : Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75))),
                       ...(fastMode ? {
                         thinkingConfig: {
@@ -2005,13 +2008,13 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     error.code = 'MEGA_DESIGN_OPTIONS_INVALID';
     throw error;
   }
-  // FLUX image references are optional: a ZeroGPU/Space outage must never
-  // block the actual MEGA design plan. The website renders a local preview
-  // from the palette whenever imageBase64 is absent.
-  let imageGeneration = 'available';
-  try {
-    for (let index = 0; index < safeOptions.length; index += 1) {
-      const option = safeOptions[index];
+  // Each proposal has an independent ZeroGPU image attempt. A failure in one
+  // Space inference must not cancel the other two visual references.
+  let readyImages = 0;
+  const imageFailures = [];
+  for (let index = 0; index < safeOptions.length; index += 1) {
+    const option = safeOptions[index];
+    try {
       const image = await generateFreeImage({
         signal,
         prompt: [
@@ -2027,30 +2030,38 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
           'Render a premium production reference for a Roblox Studio build: complete recognizable silhouette, believable construction, correct three-quarter perspective, clearly separated materials, intentional lighting, crisp details, natural shadows and a clean neutral background.',
           'Depict the exact requested object or architecture rather than a generic poster or moodboard. This proposal must have a visibly distinct composition from the other options.',
           'No text, lettering, watermark, collage, diagram, unrelated props, additional buildings, people, or interface chrome.'
-        ].join('\n\n')
+        ].join('\\n\\n')
       });
       option.imageBase64 = image.imageBase64;
       option.imageMimeType = image.mimeType;
       option.imageModel = image.model;
       option.imageProvider = image.provider;
+      option.imageStatus = 'ready';
+      readyImages += 1;
+    } catch (imageError) {
+      if (imageError && imageError.name === 'AbortError') throw imageError;
+      option.imageStatus = 'unavailable';
+      option.imageErrorCode = imageError?.code || 'MEGA_HF_FLUX_UNKNOWN';
+      imageFailures.push({ optionId: option.id, code: option.imageErrorCode, httpStatus: imageError?.httpStatus || null });
+      console.warn('[MEGA_AI] optional_flux_preview_failed', JSON.stringify({
+        optionId: option.id,
+        code: option.imageErrorCode,
+        phase: imageError?.phase || 'image-preview',
+        httpStatus: imageError?.httpStatus || null,
+        message: String(imageError?.message || 'FLUX preview unavailable').slice(0, 180)
+      }));
     }
-  } catch (imageError) {
-    if (imageError && imageError.name === 'AbortError') throw imageError;
-    imageGeneration = 'unavailable';
-    console.warn('[MEGA_AI] optional_flux_preview_failed', JSON.stringify({
-      code: imageError?.code || 'MEGA_HF_FLUX_UNKNOWN',
-      phase: imageError?.phase || 'image-preview',
-      httpStatus: imageError?.httpStatus || null,
-      message: String(imageError?.message || 'FLUX preview unavailable').slice(0, 180)
-    }));
   }
+  const imageGeneration = readyImages === 3 ? 'available' : readyImages > 0 ? 'partial' : 'unavailable';
   return {
     reply: typeof generated.parsed.reply === 'string' ? generated.parsed.reply.slice(0, 500) : 'Selecciona una dirección visual para continuar.',
     designOptions: safeOptions,
     model: generated.model,
     provider: generated.provider || 'unknown',
-    imageProvider: imageGeneration === 'available' ? 'huggingface-zerogpu' : null,
-    imageGeneration
+    imageProvider: readyImages > 0 ? 'huggingface-zerogpu' : null,
+    imageGeneration,
+    imageCount: { ready: readyImages, total: 3 },
+    imageFailures
   };
 }
 
@@ -2110,7 +2121,7 @@ async function generateMegaResponse({
         { role: 'user', content: message }
       ],
       signal,
-      maxTokens: 360,
+      maxTokens: 640,
       temperature: 0.15,
       tierId: 'mega-lite',
       fastMode: true
@@ -2135,7 +2146,7 @@ async function generateMegaResponse({
 
   const normalizedHistory = normalizeTierHistory(history, tier && tier.id);
   const changeMode = classifyChangeMode(message);
-  const tierContextLimit = tier && tier.id === 'mega-lite' ? 8500 :
+  const tierContextLimit = tier && tier.id === 'mega-lite' ? 22000 :
     tier && tier.id === 'mega-lite-2' ? 12000 : 22000;
   const boundedProjectContext = tier && typeof projectContext === 'string'
     ? projectContext.slice(-tierContextLimit)
@@ -2298,7 +2309,7 @@ async function generateMegaResponse({
         projectBrief ? 'RESUMEN DEL DIRECTOR:\n' + projectBrief : '',
         'TAREA ASIGNADA A ' + task.specialist.toUpperCase() + ':\n' + task.task,
         task.dependsOn.length ? 'DEPENDENCIAS DECLARADAS: ' + task.dependsOn.join(', ') : '',
-        previousContext.length ? 'ENTREGAS ANTERIORES DE OTROS ESPECIALISTAS:\n' + JSON.stringify(previousContext).slice(0, tier && tier.id === 'mega-lite' ? 5000 : tier && tier.id === 'mega-lite-2' ? 7000 : 10000) : '',
+        previousContext.length ? 'ENTREGAS ANTERIORES DE OTROS ESPECIALISTAS:\n' + JSON.stringify(previousContext).slice(0, tier && tier.id === 'mega-lite' ? 10000 : tier && tier.id === 'mega-lite-2' ? 7000 : 10000) : '',
         'PROTOCOLO DE ENTREGA: convierte cada requisito asignado en acciones reales. Comprueba entradas, salidas, dependencias, nombres y rutas. En 3D verifica escala, apoyos, alineación y espacios libres; en UI verifica jerarquía, márgenes, contraste y estados; en Luau verifica APIs, contexto, validación, eventos y ciclo de vida. BLOQUEO DE ALCANCE: implementa solo requisitos explícitos y soporte mínimo indispensable; no inventes extras. No cambies el comportamiento normal del jugador si no se pidió. Conserva exactamente los nombres y rutas compartidos.'
       ].filter(Boolean).join('\n\n');
 
@@ -2380,7 +2391,7 @@ async function generateMegaResponse({
     projectBrief ? 'RESUMEN DEL PROYECTO:\n' + projectBrief : '',
     'ESPECIALISTAS OBLIGATORIOS IDENTIFICADOS: ' + requiredSpecialists.join(', '),
     'TAREAS ASIGNADAS POR EL DIRECTOR: ' + JSON.stringify(tasks),
-    'ENTREGAS DE ESPECIALISTAS:\n' + JSON.stringify(results).slice(0, tier && tier.id === 'mega-lite' ? 12000 : tier && tier.id === 'mega-lite-2' ? 16000 : 22000),
+    'ENTREGAS DE ESPECIALISTAS:\n' + JSON.stringify(results).slice(0, tier && tier.id === 'mega-lite' ? 22000 : tier && tier.id === 'mega-lite-2' ? 16000 : 22000),
     'Petición original: ' + message
   ].filter(Boolean).join('\n\n');
 
@@ -2413,7 +2424,7 @@ async function generateMegaResponse({
     const currentGeometryReport = analyzeActionGeometry(finalParsed.actions, message);
     const currentGeometryDefects = currentGeometryReport.some(report => report.issues && report.issues.length);
     if (geometryDefects && pass > 0 && !currentGeometryDefects) break;
-    const passPrompt = 'AUDITORÍA FINAL INTEGRAL — AUDITORÍA ADVERSARIAL INDEPENDIENTE: no aceptes la entrega porque el especialista la describa como completa. Reconstruye R1..Rn desde la petición original y enlaza cada requisito con una acción/ruta/propiedad/código concreto. Busca omisiones, extras, incompatibilidad de esquema, productores sin consumidores, rutas supuestas, entradas inseguras, estados sin manejar, duplicados y regresiones. Revisa también dependencias, nombres, paleta, geometría y experiencia según aplique. Corrige únicamente defectos demostrables, conserva intacto lo correcto y vuelve a comprobar que la reparación no rompa otros requisitos. Si no hay defecto, no cambies la solución. Devuelve las acciones completas, no una explicación.' +
+    const passPrompt = 'AUDITORÍA FINAL INTEGRAL — EJECUTA DOS ETAPAS DIFERENCIADAS EN ESTA MISMA REVISIÓN. ETAPA A, TÉCNICA Y ADVERSARIAL: reconstruye R1..Rn desde la petición original y enlaza cada requisito con una acción/ruta/propiedad/código concreto; revisa esquema, dependencias, productores/consumidores, compatibilidad, seguridad, estados, ciclo de vida y rendimiento. ETAPA B, PRODUCTO Y FIDELIDAD: verifica que el resultado responde exactamente a la intención, que no hay extras, que la composición 3D tiene volumen/escala/apoyos, que la UI es legible y usable, que cada elemento visual tiene color explícito y una paleta coherente, y que todos los requisitos tienen evidencia. Corrige únicamente defectos demostrables, conserva intacto lo correcto y vuelve a comprobar que la reparación no rompa otros requisitos. Si no hay defecto, no cambies la solución. Devuelve las acciones completas, no una explicación.' +
       (currentGeometryDefects
         ? '\n\nDIAGNÓSTICO GEOMÉTRICO MEDIDO: ' + JSON.stringify(currentGeometryReport) +
           '\nREPARACIÓN OBLIGATORIA: rediseña las acciones 3D desde cero y corrige cada métrica reportada. No conserves filas, cuadrículas planas, pedestales ni bloques repetidos. Para una casa aplica arquitectura completa: perímetro, interior, puerta en hueco real, ventanas con marcos y cristales, techo inclinado, cimentación y entrada. Para un animal construye una silueta reconocible en 3D con cuerpo, cabeza, hocico, cuatro patas, orejas y cola cuando correspondan; usa piezas de tamaños y formas variadas, coloca volúmenes en X/Y/Z y nombra cada pieza por función. No simules rasgos solo con texto o nombres. Usa CREATE_MODEL_BLUEPRINT con objetos XYZ completos y paleta/materiales deliberados.'
