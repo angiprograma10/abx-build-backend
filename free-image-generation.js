@@ -36,11 +36,14 @@ function getFreeImageStatus() {
 }
 
 function makeHeaders(token, json = false) {
-  const headers = { Authorization: 'Bearer ' + token };
+  // Standard Gradio auth plus Hugging Face's agent-facing gateway header.
+  const headers = {
+    Authorization: 'Bearer ' + token,
+    'X-HF-Authorization': 'Bearer ' + token
+  };
   if (json) headers['Content-Type'] = 'application/json';
   return headers;
 }
-
 async function fetchJson(url, options, phase) {
   const response = await fetch(url, options);
   const payload = await response.json().catch(() => ({}));
@@ -59,13 +62,48 @@ async function fetchJson(url, options, phase) {
 }
 
 function parseEventData(block) {
-  const dataLine = block.split(/\r?\n/).find(line => line.startsWith('data:'));
-  if (!dataLine) return null;
-  const raw = dataLine.slice(5).trim();
+  const raw = block.split(/\r?\n/)
+    .filter(line => line.startsWith('data:'))
+    .map(line => line.slice(5).replace(/^ /, ''))
+    .join('\n')
+    .trim();
   if (!raw || raw === '[DONE]') return null;
-  try { return JSON.parse(raw); } catch { return null; }
+  try { return JSON.parse(raw); } catch { return raw; }
 }
 
+function safeProviderErrorMessage(payload) {
+  let message = '';
+  if (typeof payload === 'string') {
+    message = payload;
+  } else if (payload && typeof payload === 'object') {
+    for (const key of ['error', 'message', 'detail', 'reason']) {
+      const value = payload[key];
+      if (typeof value === 'string' && value.trim()) {
+        message = value;
+        break;
+      }
+      if (value && typeof value === 'object') {
+        message = String(value.message || value.detail || '');
+        if (message) break;
+      }
+    }
+  }
+  return String(message || '')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/hf_[A-Za-z0-9]{12,}/g, '[redacted-token]')
+    .replace(/https?:\/\/\S+/gi, '[provider-url]')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
+function classifySpaceEventError(message) {
+  const normalized = String(message || '').toLowerCase();
+  if (/quota|exceeded|daily limit|rate.?limit|429|zero.?gpu/.test(normalized)) return 'MEGA_HF_FLUX_QUOTA';
+  if (/token|unauthori[sz]ed|forbidden|authentication|401|403/.test(normalized)) return 'MEGA_HF_FLUX_AUTH';
+  if (/queue|busy|overload|capacity|starting|loading|temporar|timeout|503|unavailable/.test(normalized)) return 'MEGA_HF_FLUX_QUEUE';
+  return 'MEGA_HF_FLUX_GENERATION';
+}
 async function waitForCompletion(spaceUrl, token, eventId, signal) {
   const safeEventId = String(eventId || '').trim();
   if (!/^[a-zA-Z0-9_-]{1,200}$/.test(safeEventId)) {
@@ -102,16 +140,22 @@ async function waitForCompletion(spaceUrl, token, eventId, signal) {
       const { value, done } = await reader.read();
       if (done) break;
       pending += decoder.decode(value, { stream: true });
-      let separator;
-      while ((separator = pending.indexOf('\n\n')) >= 0) {
-        const block = pending.slice(0, separator);
-        pending = pending.slice(separator + 2);
+      let separatorMatch;
+      while ((separatorMatch = /\r?\n\r?\n/.exec(pending)) !== null) {
+        const block = pending.slice(0, separatorMatch.index);
+        pending = pending.slice(separatorMatch.index + separatorMatch[0].length);
         const eventType = block.split(/\r?\n/).find(line => line.startsWith('event:'))?.slice(6).trim();
         const payload = parseEventData(block);
         if (eventType === 'error') {
-          const error = new Error('El Space gratuito de FLUX devolvió un error al generar la imagen.');
-          error.code = 'MEGA_HF_FLUX_GENERATION';
+          const providerMessage = safeProviderErrorMessage(payload);
+          const error = new Error(
+            providerMessage
+              ? 'El Space gratuito de FLUX falló: ' + providerMessage
+              : 'El Space gratuito de FLUX devolvió un error al generar la imagen.'
+          );
+          error.code = classifySpaceEventError(providerMessage);
           error.phase = 'call-result';
+          error.providerMessage = providerMessage;
           throw error;
         }
         if (eventType === 'complete' && payload !== null) {
