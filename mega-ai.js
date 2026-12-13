@@ -2001,7 +2001,7 @@ async function generateMegaDesignOptions({ selectedModel, message, history = [],
     ['amarillo', '#facc15'], ['yellow', '#facc15'], ['turquesa', '#14b8a6'], ['teal', '#14b8a6'],
     ['cafe', '#8b5e3c'], ['marron', '#8b5e3c'], ['brown', '#8b5e3c'], ['gris', '#64748b'], ['gray', '#64748b']
   ];
-  const normalizedPrompt = sourceText.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const normalizedPrompt = sourceText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const explicitNamed = colorWords.filter(([word]) => normalizedPrompt.includes(word)).map(([, color]) => color);
   const requestedPalette = [...new Set(explicitHex.length ? explicitHex : explicitNamed)].slice(0, 3);
   const isUiRequest = /interfaz|hud|menu|pantalla|boton|inventario|dashboard|ui/i.test(normalizedPrompt);
