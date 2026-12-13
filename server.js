@@ -3527,7 +3527,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       });
     }
 
-    console.info('[ABX_DIAG] primary_result', JSON.stringify({ provider: usedProvider, model: usedModel, draft: summarizeConstructionDraft(parsed) }));
+    console.info('[ABX_DIAG] primary_result', JSON.stringify({ requestId, provider: usedProvider, model: usedModel, draft: summarizeConstructionDraft(parsed) }));
 
     // La auditoría geométrica usa el mismo proveedor/modelo que generó el borrador.
     // Si la revisión falla, se conserva el borrador original para mantener compatibilidad.
@@ -3647,6 +3647,7 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
       providerUsed: usedProvider,
       agents: Array.isArray(payload?.megaResult?.agentTrace) ? payload.megaResult.agentTrace : [],
       inference: payload?.megaResult?.inference || null,
+      qaReviewSkipped: Boolean(payload?.megaResult?.qaReviewSkipped),
       usage
     });
   } catch (error) {
@@ -3663,6 +3664,24 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
         diagnosticId: requestId,
         code: error.code,
         phase: cleanText(error.phase, 80),
+        roleId: cleanText(error.roleId, 80),
+        attempts: Number(error.attempts) || null,
+        outputDiagnostics: error.outputDiagnostics && typeof error.outputDiagnostics === 'object' ? {
+          reason: cleanText(error.outputDiagnostics.reason, 80),
+          rawType: cleanText(error.outputDiagnostics.rawType, 40),
+          rawLength: Number(error.outputDiagnostics.rawLength) || 0,
+          parsedJson: Boolean(error.outputDiagnostics.parsedJson),
+          keys: Array.isArray(error.outputDiagnostics.keys)
+            ? error.outputDiagnostics.keys.slice(0, 12).map(key => cleanText(key, 40))
+            : [],
+          actionCount: Number.isFinite(Number(error.outputDiagnostics.actionCount))
+            ? Number(error.outputDiagnostics.actionCount)
+            : null,
+          actionTypes: Array.isArray(error.outputDiagnostics.actionTypes)
+            ? error.outputDiagnostics.actionTypes.slice(0, 12).map(type => cleanText(type, 60))
+            : [],
+          attempt: Number(error.outputDiagnostics.attempt) || null
+        } : null,
         name: cleanText(error.name, 80),
         causeName: cleanText(error.cause?.name, 80),
         causeCode: cleanText(error.causeCode || error.cause?.code, 80),
