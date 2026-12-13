@@ -2,8 +2,47 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions, getInstantChatReply, isConversationalRequest, normalizeQuickChatHistory } = require('../mega-ai');
+const { getBootstrapModelCandidates, getMegaStatus, normalizeTierHistory, getConfiguredQaPasses, generateMegaResponse, generateMegaDesignOptions, getInstantChatReply, isConversationalRequest, normalizeQuickChatHistory, extractOpenAICompatibleText, inspectStructuredOutput, shouldKeepDraftAfterQaFailure } = require('../mega-ai');
 const { getRelevantExamples, getDatasetStats, extractTrainingRow, isValidAction } = require('../mega-examples');
+
+
+test('OpenAI-compatible inference normalizes string, array and object message content', () => {
+  assert.equal(extractOpenAICompatibleText({
+    choices: [{ message: { content: '{"reply":"ok","actions":[]}' } }]
+  }), '{"reply":"ok","actions":[]}');
+
+  assert.equal(extractOpenAICompatibleText({
+    choices: [{ message: { content: [
+      { type: 'text', text: '{"reply":' },
+      { type: 'text', text: '"ok","actions":[]}' }
+    ] } }]
+  }), '{"reply":"ok","actions":[]}');
+
+  assert.equal(extractOpenAICompatibleText({
+    choices: [{ message: { content: { reply: 'ok', actions: [] } } }]
+  }), '{"reply":"ok","actions":[]}');
+});
+
+test('structured-output diagnostics identify malformed responses without logging their content', () => {
+  const invalid = inspectStructuredOutput('private script contents are not JSON', 'mega-scripting');
+  assert.equal(invalid.reason, 'invalid_json');
+  assert.equal(invalid.roleId, 'mega-scripting');
+  assert.equal(invalid.rawType, 'string');
+  assert.equal(invalid.parsedJson, false);
+  assert.equal(Object.hasOwn(invalid, 'preview'), false);
+  assert.equal(Object.hasOwn(invalid, 'raw'), false);
+
+  const missingTasks = inspectStructuredOutput(JSON.stringify({ reply: 'Plan', actions: [] }), 'mega-director');
+  assert.equal(missingTasks.reason, 'missing_tasks_array');
+});
+
+test('a non-geometry QA outage may preserve an already valid plan, but geometry defects and cancellation fail closed', () => {
+  const qaError = Object.assign(new Error('bad QA JSON'), { code: 'MEGA_OUTPUT_RETRY_EXHAUSTED' });
+  assert.equal(shouldKeepDraftAfterQaFailure(qaError, false, undefined), true);
+  assert.equal(shouldKeepDraftAfterQaFailure(qaError, true, undefined), false);
+  assert.equal(shouldKeepDraftAfterQaFailure(Object.assign(new Error('cancelled'), { name: 'AbortError' }), false, undefined), false);
+  assert.equal(shouldKeepDraftAfterQaFailure(qaError, false, { aborted: true }), false);
+});
 
 test('HF_TOKEN configures FLUX images only; MEGA text inference still requires Gemini or its own endpoint', () => {
   const keys = [
