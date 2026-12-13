@@ -772,7 +772,7 @@ async function requestStructuredOutput({ messages, roleId, invoke, maxAttempts =
   }
 
   const error = new Error(
-    'MEGA no pudo completar una respuesta estructurada después de ' + boundedAttempts +
+    'MEGA no pudo completar esta solicitud: no se pudo generar una respuesta estructurada después de ' + boundedAttempts +
     ' intentos. No se aplicaron cambios en Roblox Studio.'
   );
   error.code = 'MEGA_OUTPUT_RETRY_EXHAUSTED';
