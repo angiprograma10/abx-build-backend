@@ -3875,6 +3875,7 @@ if (require.main === module) {
 module.exports = {
   app,
   validateAction,
+  describeActionValidationFailure,
   validatePart,
   normalizeBrickColor,
   normalizeMaterialName,
