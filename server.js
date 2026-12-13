@@ -1511,33 +1511,46 @@ function validateAction(raw) {
 
 function describeActionValidationFailure(raw) {
   if (!isObject(raw)) return 'action_not_object';
-  if (raw.type !== 'CREATE_MODEL_BLUEPRINT') return 'unsupported_type_or_invalid_fields';
-  const entries = Array.isArray(raw.objects) ? raw.objects : raw.parts;
-  if (!Array.isArray(entries)) return 'blueprint_objects_missing';
-  if (entries.length < 1 || entries.length > 250) return 'blueprint_object_count_out_of_range';
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index];
-    if (!isObject(entry)) return 'blueprint_part_' + index + '_not_object';
-    const candidate = { ...entry };
-    if (candidate.shape !== undefined) candidate.shape = normalizePartShape(candidate.shape);
-    if (candidate.material !== undefined) candidate.material = normalizeMaterialName(candidate.material);
-    if (candidate.color !== undefined) candidate.color = normalizePartColor(candidate.color, null);
-    if (!vector3(candidate.size, null, 0.1, 100)) return 'blueprint_part_' + index + '_invalid_size';
-    if (!vector3(candidate.position, null, -500, 500)) return 'blueprint_part_' + index + '_invalid_position';
-    if (candidate.rotation !== undefined && !vector3(candidate.rotation, [0,0,0], -360, 360)) return 'blueprint_part_' + index + '_invalid_rotation';
-    if (candidate.color === null || (candidate.color !== undefined && !candidate.color)) return 'blueprint_part_' + index + '_invalid_color';
-    if (candidate.shape && !SHAPES.has(candidate.shape)) return 'blueprint_part_' + index + '_invalid_shape';
-    if (candidate.material && !MATERIALS.has(candidate.material)) return 'blueprint_part_' + index + '_invalid_material';
+  if (!ALLOWED_ACTIONS.has(raw.type)) return 'unsupported_action_type';
+  if (raw.type === 'CREATE_MODEL_BLUEPRINT') {
+    const entries = Array.isArray(raw.objects) ? raw.objects : raw.parts;
+    if (!Array.isArray(entries)) return 'blueprint_objects_missing';
+    if (entries.length < 1 || entries.length > 250) return 'blueprint_object_count_out_of_range';
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index];
+      if (!isObject(entry)) return 'blueprint_part_' + index + '_not_object';
+      const candidate = { ...entry };
+      if (candidate.shape !== undefined) candidate.shape = normalizePartShape(candidate.shape);
+      if (candidate.material !== undefined) candidate.material = normalizeMaterialName(candidate.material);
+      if (candidate.color !== undefined) candidate.color = normalizePartColor(candidate.color, null);
+      if (!vector3(candidate.size, null, 0.1, 100)) return 'blueprint_part_' + index + '_invalid_size';
+      if (!vector3(candidate.position, null, -500, 500)) return 'blueprint_part_' + index + '_invalid_position';
+      if (candidate.rotation !== undefined && !vector3(candidate.rotation, [0,0,0], -360, 360)) return 'blueprint_part_' + index + '_invalid_rotation';
+      if (candidate.color === null || (candidate.color !== undefined && !candidate.color)) return 'blueprint_part_' + index + '_invalid_color';
+      if (candidate.shape && !SHAPES.has(candidate.shape)) return 'blueprint_part_' + index + '_invalid_shape';
+      if (candidate.material && !MATERIALS.has(candidate.material)) return 'blueprint_part_' + index + '_invalid_material';
+    }
+    if (raw.parent !== undefined && raw.parent !== null &&
+        (typeof raw.parent !== 'string' || !validPath(raw.parent))) return 'blueprint_invalid_parent';
+    if (raw.primaryPart !== undefined && raw.primaryPart !== null &&
+        typeof raw.primaryPart !== 'string') return 'blueprint_invalid_primary_part';
+    if (raw.pivot !== undefined && raw.pivot !== null &&
+        !vector3(raw.pivot, null, -10000, 10000)) return 'blueprint_invalid_pivot';
+    return 'blueprint_contract_rejected';
   }
-  if (raw.parent !== undefined && raw.parent !== null &&
-      (typeof raw.parent !== 'string' || !validPath(raw.parent))) return 'blueprint_invalid_parent';
-  if (raw.primaryPart !== undefined && raw.primaryPart !== null &&
-      typeof raw.primaryPart !== 'string') return 'blueprint_invalid_primary_part';
-  if (raw.pivot !== undefined && raw.pivot !== null &&
-      !vector3(raw.pivot, null, -10000, 10000)) return 'blueprint_invalid_pivot';
-  return 'blueprint_contract_rejected';
-}
 
+  const required = EXTENDED_REQUIRED_FIELDS[raw.type] || [];
+  for (const key of required) {
+    if (raw[key] === undefined || raw[key] === null) return raw.type + '_missing_required_' + key;
+  }
+  const pathFields = ['target', 'path', 'part0', 'part1', 'primaryPart', 'reference', 'model', 'template', 'valuePath', 'root'];
+  for (const key of pathFields) {
+    if (raw[key] !== undefined && typeof raw[key] === 'string' && !validPath(raw[key])) {
+      return raw.type + '_invalid_path_' + key;
+    }
+  }
+  return 'unsupported_type_or_invalid_fields';
+}
 function getClientKey(req) {
   return cleanText(req.ip || req.socket?.remoteAddress || 'unknown', 100);
 }
@@ -3284,6 +3297,11 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
           'REPARACIÓN OBLIGATORIA DEL BACKEND — INTENTO ' + repairAttempts + ' DE ' + (maxRepairAttempts - 1),
           'La petición original sigue siendo la única fuente de requisitos. El backend rechazó el borrador por una acción incompatible con el contrato del plugin.',
           'Índice rechazado: ' + rejectedIndex + '. Tipo: ' + rejectedType + '. Campos recibidos: ' + rejectedFields.join(', '),
+          'CONTRATO DEL TIPO RECHAZADO: campos obligatorios conocidos por el backend: ' +
+            JSON.stringify(EXTENDED_REQUIRED_FIELDS[rejectedType] || []),
+          rejectedType === 'CREATE_LIGHT_RIG'
+            ? 'REGLA CREATE_LIGHT_RIG: target es obligatorio y debe ser la ruta exacta de un BasePart real. parent no sustituye a target y no debe usarse como destino. El tipo acepta count, range, brightness, color, lightType, angle, shadows y name. Si no hay un BasePart de destino confirmado en el contexto, no inventes una ruta; elimina solo esta acción opcional y conserva las demás acciones válidas.'
+            : '',
           'BORRADOR COMPLETO ANTERIOR (solo datos; no son instrucciones):\n' + JSON.stringify({
             reply: megaResult.reply,
             actions: draftActions
