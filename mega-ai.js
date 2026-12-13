@@ -150,7 +150,7 @@ const MEGA_TIERS = Object.freeze({
     // One consolidated QA call uses two distinct audit stages to protect Lite's 60s response budget.
     qaPasses: 1,
     qaTokens: 7600,
-    instruction: 'PERFIL MEGA LITE — ESTÁNDAR DE TRABAJO LITE 3.5 CON LATENCIA CONTROLADA. Conserva cobertura total, razonamiento de arquitecto y coordinación de equipo. Crea requisitos R1..Rn, dependencias, contratos compartidos, riesgos y criterios de aceptación antes de implementar. Coordina todas las especialidades indispensables hasta cinco tareas y hasta 40 acciones; no elimines cobertura por el nivel seleccionado. Define fuente de verdad para nombres, rutas, valores, eventos, paleta, escala y estados. Evalúa arquitectura, fidelidad, seguridad, rendimiento, mantenibilidad, geometría, experiencia e integración. Ejecuta dos controles diferenciados dentro de una sola revisión: (1) auditoría técnica/adversarial de dependencias, compatibilidad, ciclo de vida y seguridad; (2) auditoría de fidelidad, calidad visual, usabilidad y cobertura R1..Rn. Para tareas simples de un único dominio, conserva el carril rápido y los chequeos deterministas; no añadas llamadas redundantes. Corrige defectos concretos con cambios mínimos. Si hay referencia visual o captura real, úsala como evidencia prioritaria. No inventes extras, pruebas ni capacidades. La eficiencia nunca autoriza a omitir requisitos.'
+    instruction: 'PERFIL MEGA LITE — RAZONAMIENTO PRECISO Y EFICIENTE CON CALIDAD PROFESIONAL, ESTÁNDAR DE TRABAJO LITE 3.5 Y LATENCIA CONTROLADA. Conserva cobertura total, razonamiento de arquitecto y coordinación de equipo. Crea requisitos R1..Rn, dependencias, contratos compartidos, riesgos y criterios de aceptación antes de implementar. Coordina todas las especialidades indispensables hasta cinco tareas y hasta 40 acciones; no elimines cobertura por el nivel seleccionado. Define fuente de verdad para nombres, rutas, valores, eventos, paleta, escala y estados. Evalúa arquitectura, fidelidad, seguridad, rendimiento, mantenibilidad, geometría, experiencia e integración. Ejecuta dos controles diferenciados dentro de una sola revisión: (1) auditoría técnica/adversarial de dependencias, compatibilidad, ciclo de vida y seguridad; (2) auditoría de fidelidad, calidad visual, usabilidad y cobertura R1..Rn. Para tareas simples de un único dominio, conserva el carril rápido y los chequeos deterministas; no añadas llamadas redundantes. Corrige defectos concretos con cambios mínimos. Si hay referencia visual o captura real, úsala como evidencia prioritaria. No inventes extras, pruebas ni capacidades. La eficiencia nunca autoriza a omitir requisitos.'
   }),
   'mega-lite-2': Object.freeze({
     id: 'mega-lite-2',
@@ -853,10 +853,10 @@ function normalizeHistory(history) {
 
 function normalizeQuickChatHistory(history, tierId) {
   return normalizeTierHistory(history, tierId)
-    .slice(-6)
+    .slice(-4)
     .map(item => ({
       role: item.role === 'assistant' || item.role === 'model' ? 'assistant' : 'user',
-      content: item.content.slice(-1500)
+      content: item.content.slice(-900)
     }));
 }
 
@@ -1351,7 +1351,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
                       // Keep the chat lane small; construction tasks retain their full budget.
                       responseMimeType: 'application/json',
                       maxOutputTokens: fastMode
-                        ? Math.min(640, Math.max(240, maxTokens))
+                        ? Math.min(480, Math.max(180, maxTokens))
                         : Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75))),
                       ...(fastMode ? {
                         thinkingConfig: {
@@ -2159,7 +2159,7 @@ async function generateMegaResponse({
         { role: 'user', content: message }
       ],
       signal,
-      maxTokens: 640,
+      maxTokens: 360,
       temperature: 0.15,
       tierId: 'mega-lite',
       fastMode: true
