@@ -789,6 +789,19 @@ function inspectStructuredOutput(raw, roleId) {
   return diagnostics;
 }
 
+function extractSafeChatReply(raw) {
+  if (typeof raw !== 'string') return '';
+  const text = (raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw).trim();
+  if (!text || text.length > 12000) return '';
+  // A raw object/array is structured data, not a safe conversational fallback.
+  if (/^[{[]/.test(text)) return '';
+  // Do not expose an invalid JSON/schema code fence as if it were a user-facing answer.
+  if (/^\s*```\s*(?:json)?\s*[{[]/i.test(text)) return '';
+  if (/^\s*```json\b/i.test(text)) return '';
+  if (/(?:^|\n)\s*"(?:type|properties|parent|items)"\s*:/i.test(text)) return '';
+  return text.slice(0, 8000);
+}
+
 async function requestStructuredOutput({ messages, roleId, invoke, maxAttempts = 3 }) {
   let workingMessages = messages;
   let lastRaw = '';
@@ -801,7 +814,27 @@ async function requestStructuredOutput({ messages, roleId, invoke, maxAttempts =
     if (normalized) return normalized;
     lastDiagnostics = inspectStructuredOutput(lastRaw, roleId);
     lastDiagnostics.attempt = attempt + 1;
+    if (roleId === 'mega-chat') {
+      const plainReply = extractSafeChatReply(lastRaw);
+      if (plainReply) {
+        return { reply: plainReply, actions: [], outputRecovered: 'plain-text' };
+      }
+    }
     if (attempt < boundedAttempts - 1) workingMessages = addJsonRepairTurn(workingMessages, lastRaw, roleId, attempt);
+  }
+
+  if (roleId === 'mega-chat') {
+    const plainReply = extractSafeChatReply(lastRaw);
+    console.warn('[MEGA_CHAT] structured_output_recovered', JSON.stringify({
+      attempts: boundedAttempts,
+      reason: lastDiagnostics?.reason || 'unknown',
+      fallback: plainReply ? 'plain-text' : 'safe-message'
+    }));
+    return {
+      reply: plainReply || 'No pude estructurar esa respuesta correctamente. Vuelve a enviarme la pregunta en una sola frase y continuaré sin modificar tu proyecto.',
+      actions: [],
+      outputRecovered: plainReply ? 'plain-text' : 'safe-message'
+    };
   }
 
   const error = new Error(
@@ -1316,7 +1349,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     const parsed = await requestStructuredOutput({
       messages,
       roleId,
-      maxAttempts: fastMode ? 1 : 3,
+      maxAttempts: fastMode && roleId !== 'mega-chat' ? 1 : 3,
       invoke: async (workingMessages, attempt) => {
         const systemText = workingMessages
           .filter(item => item && item.role === 'system' && typeof item.content === 'string')
@@ -1346,7 +1379,9 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
 
         // Prefer the model that already succeeded in this specialist call.
         const orderedModels = activeModel
-          ? [activeModel, ...models.filter(candidate => candidate !== activeModel)]
+          ? (roleId === 'mega-chat' && attempt > 0
+              ? [...models.filter(candidate => candidate !== activeModel), activeModel]
+              : [activeModel, ...models.filter(candidate => candidate !== activeModel)])
           : models;
 
         for (const candidateModel of orderedModels) {
@@ -1388,8 +1423,25 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
                     generationConfig: {
                       // Keep the chat lane small; construction tasks retain their full budget.
                       responseMimeType: 'application/json',
+                      ...(roleId === 'mega-chat' ? {
+                        responseSchema: {
+                          type: 'OBJECT',
+                          properties: {
+                            reply: {
+                              type: 'STRING',
+                              description: 'Respuesta conversacional completa en español.'
+                            },
+                            actions: {
+                              type: 'ARRAY',
+                              description: 'Siempre debe ser un arreglo vacío para MEGA CHAT.',
+                              items: { type: 'OBJECT' }
+                            }
+                          },
+                          required: ['reply', 'actions']
+                        }
+                      } : {}),
                       maxOutputTokens: fastMode
-                        ? Math.min(480, Math.max(180, maxTokens))
+                        ? Math.min(900, Math.max(roleId === 'mega-chat' ? 700 : 180, maxTokens))
                         : Math.min(12000, Math.max(maxTokens, Math.round(maxTokens * (attempt + 1) * 0.75))),
                       ...(fastMode ? {
                         thinkingConfig: {
@@ -1539,7 +1591,7 @@ async function callMegaModel({ roleId, messages, signal, maxTokens = 6500, tempe
     const parsed = await requestStructuredOutput({
       messages,
       roleId,
-      maxAttempts: fastMode ? 1 : 3,
+      maxAttempts: fastMode && roleId !== 'mega-chat' ? 1 : 3,
       invoke: async (workingMessages, attempt) => {
         if (gradioSpace) {
           return callGradioSpace({
@@ -2198,7 +2250,7 @@ async function generateMegaResponse({
         { role: 'user', content: message }
       ],
       signal,
-      maxTokens: 360,
+      maxTokens: 700,
       temperature: 0.15,
       tierId: 'mega-lite',
       fastMode: true
@@ -2643,6 +2695,10 @@ module.exports = {
   generateMegaDesignOptions,
   generateMegaResponse,
   extractOpenAICompatibleText,
+  parseJsonContent,
+  normalizeStructuredOutput,
+  extractSafeChatReply,
+  requestStructuredOutput,
   inspectStructuredOutput,
   shouldKeepDraftAfterQaFailure
 };
