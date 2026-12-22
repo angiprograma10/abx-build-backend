@@ -59,6 +59,7 @@ const MAX_LIVE_CAPTURE_SESSIONS = 12;
 const MAX_CAPTURE_BASE64_LENGTH = 900000;
 const LIVE_CAPTURE_TTL_MS = 3 * 60 * 1000;
 const rateBuckets = new Map();
+const MAX_RATE_BUCKETS = 10000;
 // MVP daily quota ledger. Before a public launch, persist this in a database:
 // Render instances can restart or scale, so in-memory quotas are not durable.
 const dailyTokenUsage = new Map();
@@ -1555,6 +1556,16 @@ function getClientKey(req) {
   return cleanText(req.ip || req.socket?.remoteAddress || 'unknown', 100);
 }
 
+function ensureRateBucketCapacity(buckets, now = Date.now(), maxEntries = MAX_RATE_BUCKETS) {
+  if (!(buckets instanceof Map)) return false;
+  for (const [key, bucket] of buckets) {
+    if (!bucket || !Number.isFinite(bucket.resetAt) || now >= bucket.resetAt) {
+      buckets.delete(key);
+    }
+  }
+  return buckets.size < Math.max(1, Math.floor(Number(maxEntries) || MAX_RATE_BUCKETS));
+}
+
 function rateLimit(max, windowMs = 60000) {
   return (req, res, next) => {
     const key = `${getClientKey(req)}:${req.path}`;
@@ -1562,6 +1573,13 @@ function rateLimit(max, windowMs = 60000) {
     let bucket = rateBuckets.get(key);
 
     if (!bucket || now >= bucket.resetAt) {
+      if (!ensureRateBucketCapacity(rateBuckets, now)) {
+        return res.status(503).json({
+          ok: false,
+          code: 'RATE_LIMIT_CAPACITY',
+          error: 'El servidor está ocupado. Inténtalo de nuevo en un momento.'
+        });
+      }
       bucket = { count: 0, resetAt: now + windowMs };
       rateBuckets.set(key, bucket);
     }
@@ -3886,5 +3904,6 @@ module.exports = {
   validPluginVersion,
   validPluginCapabilities,
   validPluginFeatures,
-  resolveTrustProxyHops
+  resolveTrustProxyHops,
+  ensureRateBucketCapacity
 };
