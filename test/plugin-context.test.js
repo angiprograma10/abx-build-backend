@@ -118,3 +118,16 @@ test('bounds project snapshot node count and rejects malformed snapshots', () =>
   });
   assert.ok(snapshot.services[0].roots.length <= 18);
 });
+
+
+test('marks project snapshot freshness and warns when the last sync is stale', () => {
+  const context = buildPluginCapabilityContext({
+    version: '11.3.0',
+    capabilities: ['CREATE_PART'],
+    features: ['PROJECT_CONTEXT_SNAPSHOT', 'LIVE_CONTEXT_REFRESH'],
+    snapshotReportedAt: new Date(Date.now() - 120000).toISOString(),
+    projectSnapshot: { counts: { parts: 42 }, services: [], truncated: false }
+  });
+  assert.match(context, /hace 120 segundos/);
+  assert.match(context, /puede estar desactualizada/i);
+});
