@@ -27,7 +27,7 @@ function sanitizeProjectSnapshot(input) {
       childCount: Number.isFinite(Number(node.childCount)) ? Math.max(0, Math.min(50000, Math.floor(Number(node.childCount)))) : 0
     };
     if (typeof node.path === 'string') clean.path = node.path.slice(0, 240);
-    if (depth < 3 && Array.isArray(node.children)) {
+    if (depth < 4 && Array.isArray(node.children)) {
       clean.children = node.children.slice(0, 24).map(child => cleanNode(child, depth + 1)).filter(Boolean);
     }
     return clean.name && clean.className ? clean : null;
