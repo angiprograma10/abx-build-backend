@@ -902,7 +902,7 @@ function isConversationalRequest(message, buildMode = 'standard') {
   if (collaborativeBuildProposal.test(text)) return false;
 
   // General capability questions are still conversational, not build requests.
-  if (/^(?:que puedes hacer(?: por mi)?|en que puedes ayudarme|para que sirves)\\b/.test(text)) return true;
+  if (/^(?:que puedes hacer(?: por mi)?|en que puedes ayudarme|para que sirves)\b/.test(text)) return true;
 
   // A request can be phrased as a question ("¿Puedes crear...?" or
   // "¿Cómo puedes programarme...?"). Detect delegated work BEFORE the generic
