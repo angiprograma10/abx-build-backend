@@ -901,13 +901,19 @@ function isConversationalRequest(message, buildMode = 'standard') {
   const collaborativeBuildProposal = /^(?:que tal si|y si|te parece si|hagamos|vamos a)\b[\s\S]{0,100}\b(?:crea\w*|constru\w*|haz\w*|hace\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|pinta\w*|colorea\w*|recrea\w*)\b/;
   if (collaborativeBuildProposal.test(text)) return false;
 
+  // A request can be phrased as a question ("¿Puedes crear...?" or
+  // "¿Cómo puedes programarme...?"). Detect delegated work BEFORE the generic
+  // question-prefix rule, otherwise these requests incorrectly enter MEGA CHAT.
+  const delegatedAction = /\b(?:puedes|podrias|me ayudas a|quiero que|necesito que|me puedes|me podrias|te pido que)\b[\s\S]{0,120}\b(?:crear|crea\w*|construir|construye\w*|hacer|haz\w*|hagas|programar|programa\w*|programes|implementar|implementa\w*|agregar|agrega\w*|agregues|anadir|anade\w*|anadas|modificar|modifica\w*|modifiques|corregir|corrige\w*|corrijas|reparar|repara\w*|repares|arreglar|arregla\w*|generar|genera\w*|disenar|disena\w*|desarrollar|desarrolla\w*|escribir|escribe\w*)\b/;
+  const delegatedBuildImperative = /\b(?:hazme|creame|construyeme|programame|agregame|anademe|disename|generame|desarrollame|escribeme)\b/;
+  const requestedArtifact = /\b(?:quiero|necesito|dame)\s+(?:un|una|el|la)?\s*(?:script|sistema|modelo|casa|mapa|menu|interfaz|tienda|juego|obby|arbol|animal|boton|panel)\b/;
+  if (delegatedAction.test(text) || delegatedBuildImperative.test(text) || requestedArtifact.test(text)) return false;
+
   const questionPrefix = /^(?:que|como|por que|para que|cual|quien|donde|cuando|cuanto|explica\b|explicame\b|dime\b|me puedes explicar\b|me podrias explicar\b|what\b|how\b|why\b|which\b|who\b|where\b|when\b|tell me\b|explain\b)/;
   if (questionPrefix.test(text)) return true;
 
   const explicitAction = /\b(?:crea\w*|constru\w*|haz\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|arregla\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|elimina\w*|quita\w*|mueve\w*|pinta\w*|colorea\w*|optimiza\w*|actualiza\w*|configura\w*|recrea\w*|build\w*|create\w*|make\w*|write\w*|fix\w*|repair\w*|implement\w*|design\w*|generate\w*|develop\w*|add\w*)\b/;
-  const delegatedAction = /\b(?:puedes|podrias|me ayudas a|quiero que|necesito que|me puedes|me podrias)\b[\s\S]{0,100}\b(?:crear|construir|hacer|programar|implementar|agregar|anadir|modificar|corregir|reparar|arreglar|generar|disenar|desarrollar|escribir)\b/;
-  const requestedArtifact = /\b(?:quiero|necesito|dame)\s+(?:un|una|el|la)?\s*(?:script|sistema|modelo|casa|mapa|menu|interfaz|tienda|juego|obby|arbol|animal|boton|panel)\b/;
-  if (explicitAction.test(text) || delegatedAction.test(text) || requestedArtifact.test(text)) return false;
+  if (explicitAction.test(text)) return false;
   return true;
 }function normalizeHistory(history) {
   if (!Array.isArray(history)) return [];
