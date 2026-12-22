@@ -161,10 +161,10 @@ test('keeps large project hierarchy JSON valid and within the prompt budget', ()
     features: ['PROJECT_CONTEXT_SNAPSHOT'],
     projectSnapshot: snapshot
   });
-  const marker = 'ESTRUCTURA REAL DEL PROYECTO (instantánea limitada enviada por el plugin; solo lectura, no incluye código fuente ni texto privado):\\n';
+  const marker = 'ESTRUCTURA REAL DEL PROYECTO (instantánea limitada enviada por el plugin; solo lectura, no incluye código fuente ni texto privado):\n';
   const start = context.indexOf(marker);
   assert.notEqual(start, -1);
-  const jsonLine = context.slice(start + marker.length).split('\\n')[0];
+  const jsonLine = context.slice(start + marker.length).split('\n')[0];
   assert.ok(jsonLine.length <= 8800);
   const parsed = JSON.parse(jsonLine);
   assert.equal(parsed.counts.instances, 12000);
