@@ -509,7 +509,11 @@ test('MEGA chat uses one short Gemini request with minimal reasoning and no buil
     assert.equal(calls, 1, 'a normal question should use exactly one model request');
     assert.match(capturedUrl, /gemini-3\.5-flash-lite:generateContent$/);
     assert.equal(capturedBody.generationConfig.thinkingConfig.thinkingLevel, 'MINIMAL');
-    assert.ok(capturedBody.generationConfig.maxOutputTokens <= 480);
+    assert.ok(capturedBody.generationConfig.maxOutputTokens >= 700);
+    assert.ok(capturedBody.generationConfig.maxOutputTokens <= 900);
+    assert.equal(capturedBody.generationConfig.responseMimeType, 'application/json');
+    assert.deepEqual(capturedBody.generationConfig.responseSchema.required, ['reply', 'actions']);
+    assert.deepEqual(Object.keys(capturedBody.generationConfig.responseSchema.properties), ['reply', 'actions']);
     assert.ok(capturedBody.systemInstruction.parts[0].text.length < 3000,
       'chat receives its dedicated compact guide, not the full construction prompt');
     assert.doesNotMatch(capturedBody.systemInstruction.parts[0].text, /CONTRATO DE ACCIONES DEL PLUGIN/i);
