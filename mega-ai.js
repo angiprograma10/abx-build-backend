@@ -905,7 +905,7 @@ function isConversationalRequest(message, buildMode = 'standard') {
   // "¿Cómo puedes programarme...?"). Detect delegated work BEFORE the generic
   // question-prefix rule, otherwise these requests incorrectly enter MEGA CHAT.
   const delegatedAction = /\b(?:puedes|podrias|me ayudas a|quiero que|necesito que|me puedes|me podrias|te pido que)\b[\s\S]{0,120}\b(?:crear|crea\w*|construir|construye\w*|hacer|haz\w*|hagas|programar|programa\w*|programes|implementar|implementa\w*|agregar|agrega\w*|agregues|anadir|anade\w*|anadas|modificar|modifica\w*|modifiques|corregir|corrige\w*|corrijas|reparar|repara\w*|repares|arreglar|arregla\w*|generar|genera\w*|disenar|disena\w*|desarrollar|desarrolla\w*|escribir|escribe\w*)\b/;
-  const delegatedBuildImperative = /\b(?:hazme|creame|construyeme|programame|agregame|anademe|disename|generame|desarrollame|escribeme)\b/;
+  const delegatedBuildImperative = /\b(?:hazme|hacerme|creame|construyeme|construirme|programame|agregame|anademe|disename|generame|desarrollame|escribeme)\b/;
   const requestedArtifact = /\b(?:quiero|necesito|dame)\s+(?:un|una|el|la)?\s*(?:script|sistema|modelo|casa|mapa|menu|interfaz|tienda|juego|obby|arbol|animal|boton|panel)\b/;
   if (delegatedAction.test(text) || delegatedBuildImperative.test(text) || requestedArtifact.test(text)) return false;
 
