@@ -901,6 +901,9 @@ function isConversationalRequest(message, buildMode = 'standard') {
   const collaborativeBuildProposal = /^(?:que tal si|y si|te parece si|hagamos|vamos a)\b[\s\S]{0,100}\b(?:crea\w*|constru\w*|haz\w*|hace\w*|program\w*|implement\w*|agrega\w*|anade\w*|modifica\w*|corrige\w*|repara\w*|genera\w*|disen\w*|desarroll\w*|escrib\w*|pinta\w*|colorea\w*|recrea\w*)\b/;
   if (collaborativeBuildProposal.test(text)) return false;
 
+  // General capability questions are still conversational, not build requests.
+  if (/^(?:que puedes hacer(?: por mi)?|en que puedes ayudarme|para que sirves)\\b/.test(text)) return true;
+
   // A request can be phrased as a question ("¿Puedes crear...?" or
   // "¿Cómo puedes programarme...?"). Detect delegated work BEFORE the generic
   // question-prefix rule, otherwise these requests incorrectly enter MEGA CHAT.
