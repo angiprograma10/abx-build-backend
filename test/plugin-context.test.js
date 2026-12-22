@@ -131,3 +131,43 @@ test('marks project snapshot freshness and warns when the last sync is stale', (
   assert.match(context, /hace 120 segundos/);
   assert.match(context, /puede estar desactualizada/i);
 });
+
+test('keeps large project hierarchy JSON valid and within the prompt budget', () => {
+  const services = Array.from({ length: 12 }, (_, serviceIndex) => ({
+    service: 'Service' + serviceIndex,
+    children: 100,
+    roots: Array.from({ length: 28 }, (_, rootIndex) => ({
+      name: 'LongModelName_' + serviceIndex + '_' + rootIndex,
+      className: 'Model',
+      path: 'Workspace/Folder/Subfolder/LongModelName_' + serviceIndex + '_' + rootIndex,
+      childCount: 10,
+      children: Array.from({ length: 8 }, (_, childIndex) => ({
+        name: 'Part_' + childIndex,
+        className: 'Part',
+        path: 'Workspace/Folder/Subfolder/LongModelName_' + serviceIndex + '_' + rootIndex + '/Part_' + childIndex,
+        childCount: 0
+      }))
+    }))
+  }));
+  const snapshot = sanitizeProjectSnapshot({
+    capturedAt: new Date().toISOString(),
+    counts: { instances: 12000, parts: 9000, models: 500, scripts: 300 },
+    services,
+    truncated: false
+  });
+  const context = buildPluginCapabilityContext({
+    version: '11.3.1',
+    capabilities: ['CREATE_PART'],
+    features: ['PROJECT_CONTEXT_SNAPSHOT'],
+    projectSnapshot: snapshot
+  });
+  const marker = 'ESTRUCTURA REAL DEL PROYECTO (instantánea limitada enviada por el plugin; solo lectura, no incluye código fuente ni texto privado):\\n';
+  const start = context.indexOf(marker);
+  assert.notEqual(start, -1);
+  const jsonLine = context.slice(start + marker.length).split('\\n')[0];
+  assert.ok(jsonLine.length <= 8800);
+  const parsed = JSON.parse(jsonLine);
+  assert.equal(parsed.counts.instances, 12000);
+  assert.equal(typeof parsed.truncated, 'boolean');
+  assert.ok(Array.isArray(parsed.services));
+});
