@@ -457,6 +457,12 @@ test('MEGA separates conversation from explicit Roblox Studio work', () => {
   assert.equal(isConversationalRequest('¿Qué tal si me haces una tienda?'), false);
   assert.equal(isConversationalRequest('¿Cómo crear una tienda en Roblox?'), true);
   assert.equal(isConversationalRequest('¿Qué puedes hacer por mí?'), true);
+  assert.equal(isConversationalRequest('¿Cómo puedes crearme una tienda?', 'standard'), false);
+  assert.equal(isConversationalRequest('¿Puedes programarme un sistema de monedas?', 'standard'), false);
+  assert.equal(isConversationalRequest('¿Podrías hacerme una interfaz para mi juego?', 'standard'), false);
+  assert.equal(isConversationalRequest('¿Cómo crear una tienda en Roblox?', 'standard'), true);
+  assert.equal(isConversationalRequest('¿Qué es un RemoteEvent?', 'standard'), true);
+  assert.equal(isConversationalRequest('Explícame cómo funciona un script.', 'standard'), true);
   assert.equal(isConversationalRequest('Crea el juego completo.', 'full-game'), false);
 });
 
