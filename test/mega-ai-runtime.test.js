@@ -535,6 +535,83 @@ test('MEGA chat uses one short Gemini request with minimal reasoning and no buil
   }
 });
 
+test('MEGA CHAT receives the connected Roblox Studio project snapshot', async () => {
+  const keys = [
+    'MEGA_INFERENCE_URL', 'MEGA_INFERENCE_MODE', 'MEGA_ALLOW_GEMINI_FALLBACK',
+    'GEMINI_API_KEY', 'MEGA_QUICK_CHAT_MODEL', 'MEGA_BOOTSTRAP_MODEL',
+    'MEGA_BOOTSTRAP_FALLBACK_MODELS', 'GEMINI_MODEL'
+  ];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const oldFetch = global.fetch;
+  process.env.MEGA_INFERENCE_MODE = 'gemini-bootstrap';
+  process.env.MEGA_ALLOW_GEMINI_FALLBACK = 'true';
+  process.env.GEMINI_API_KEY = 'temporary-test-key';
+  process.env.MEGA_QUICK_CHAT_MODEL = 'gemini-3.5-flash-lite';
+  process.env.MEGA_BOOTSTRAP_FALLBACK_MODELS = '';
+  delete process.env.MEGA_INFERENCE_URL;
+  delete process.env.MEGA_BOOTSTRAP_MODEL;
+  delete process.env.GEMINI_MODEL;
+
+  let capturedBody = null;
+  global.fetch = async (_url, options = {}) => {
+    capturedBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      candidates: [{
+        content: { parts: [{ text: JSON.stringify({
+          reply: 'Veo la estructura del proyecto compartida por el plugin.',
+          actions: []
+        }) }] }
+      }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    const projectContext = [
+      'METADATOS DE LA SESIÓN DE ROBLOX STUDIO:',
+      'Versión reportada del plugin: 11.2.0',
+      'ESTRUCTURA REAL DEL PROYECTO:',
+      JSON.stringify({
+        counts: { instances: 84, parts: 52, scripts: 5 },
+        services: [{
+          service: 'Workspace',
+          roots: [{
+            name: 'ArenaPrincipal',
+            className: 'Model',
+            path: 'Workspace.ArenaPrincipal',
+            childCount: 24
+          }]
+        }]
+      })
+    ].join('\n');
+
+    const result = await generateMegaResponse({
+      selectedModel: 'mega-lite',
+      message: '¿Qué estructura tiene mi juego?',
+      history: [],
+      buildMode: 'standard',
+      systemInstruction: 'Test',
+      projectContext,
+      signal: undefined
+    });
+
+    const systemPrompt = capturedBody.systemInstruction.parts[0].text;
+    assert.match(systemPrompt, /CONTEXTO DE LA SESIÓN ACTUAL DE ROBLOX STUDIO/);
+    assert.match(systemPrompt, /Versión reportada del plugin: 11.2.0/);
+    assert.match(systemPrompt, /ArenaPrincipal/);
+    assert.match(systemPrompt, /Workspace\.ArenaPrincipal/);
+    assert.match(systemPrompt, /no incluye Script\.Source/);
+    assert.equal(result.reply, 'Veo la estructura del proyecto compartida por el plugin.');
+    assert.deepEqual(result.actions, []);
+    assert.equal(result.agentTrace[0].specialist, 'mega-chat');
+  } finally {
+    global.fetch = oldFetch;
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
 test('MEGA CHAT safely handles a legacy single-action JSON response without claiming Studio changes', async () => {
   const keys = [
     'MEGA_INFERENCE_URL', 'MEGA_INFERENCE_MODE', 'MEGA_ALLOW_GEMINI_FALLBACK',
