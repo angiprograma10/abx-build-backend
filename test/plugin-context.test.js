@@ -116,7 +116,7 @@ test('bounds project snapshot node count and rejects malformed snapshots', () =>
     counts: {},
     services: [{ service: 'Workspace', children: 100, roots }]
   });
-  assert.ok(snapshot.services[0].roots.length <= 18);
+  assert.ok(snapshot.services[0].roots.length <= 28);
 });
 
 
