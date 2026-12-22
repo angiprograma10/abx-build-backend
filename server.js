@@ -1634,7 +1634,7 @@ function validPluginCapabilities(value) {
     .filter(item => item.length <= 80 && /^[A-Z][A-Z0-9_]{1,79}$/.test(item)))];
 }
 
-const PLUGIN_FEATURES = new Set(['QUEUE_AUTO_CONTINUE','QUEUE_PROGRESS_UI','ACTION_RESULT_MEMORY','NATIVE_STUD_SURFACES','STUD_UI_ACCENTS','SEMANTIC_COLOR_FALLBACKS','RGB_COLOR_SUPPORT','STUDIO_SCREEN_CAPTURE','PROJECT_CONTEXT_SNAPSHOT']);
+const PLUGIN_FEATURES = new Set(['QUEUE_AUTO_CONTINUE','QUEUE_PROGRESS_UI','ACTION_RESULT_MEMORY','NATIVE_STUD_SURFACES','STUD_UI_ACCENTS','SEMANTIC_COLOR_FALLBACKS','RGB_COLOR_SUPPORT','STUDIO_SCREEN_CAPTURE','PROJECT_CONTEXT_SNAPSHOT','LIVE_CONTEXT_REFRESH']);
 
 function validPluginFeatures(value) {
   if (!Array.isArray(value)) return [];
@@ -1884,7 +1884,7 @@ app.post('/plugin/context', rateLimit(18), (req, res) => {
   try { serialized = JSON.stringify(req.body?.snapshot); } catch {
     return res.status(400).json({ ok: false, error: 'Instantánea del proyecto inválida.' });
   }
-  if (!serialized || serialized.length > 24000) {
+  if (!serialized || serialized.length > 80000) {
     return res.status(413).json({ ok: false, error: 'La instantánea supera el límite permitido.' });
   }
   const snapshot = sanitizeProjectSnapshot(req.body.snapshot);
