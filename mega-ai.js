@@ -2281,7 +2281,8 @@ async function generateMegaResponse({
       maxTokens: 700,
       temperature: 0.15,
       tierId: 'mega-lite',
-      fastMode: true
+      fastMode: true,
+      visualImageBase64
     });
     publishProgress('completed', 'MEGA CHAT respondió sin iniciar una tarea de Studio.', []);
     return {
