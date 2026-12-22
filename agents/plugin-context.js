@@ -17,9 +17,9 @@ const SNAPSHOT_COUNT_KEYS = new Set([
 
 function sanitizeProjectSnapshot(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-  let remaining = 180;
+  let remaining = 450;
   function cleanNode(node, depth) {
-    if (!node || typeof node !== 'object' || Array.isArray(node) || remaining <= 0 || depth > 3) return null;
+    if (!node || typeof node !== 'object' || Array.isArray(node) || remaining <= 0 || depth > 5) return null;
     remaining--;
     const clean = {
       name: typeof node.name === 'string' ? node.name.slice(0, 80) : '',
@@ -28,7 +28,7 @@ function sanitizeProjectSnapshot(input) {
     };
     if (typeof node.path === 'string') clean.path = node.path.slice(0, 240);
     if (depth < 3 && Array.isArray(node.children)) {
-      clean.children = node.children.slice(0, 18).map(child => cleanNode(child, depth + 1)).filter(Boolean);
+      clean.children = node.children.slice(0, 24).map(child => cleanNode(child, depth + 1)).filter(Boolean);
     }
     return clean.name && clean.className ? clean : null;
   }
@@ -46,7 +46,7 @@ function sanitizeProjectSnapshot(input) {
     return {
       service: item.service.slice(0, 50),
       children: Number.isFinite(Number(item.children)) ? Math.max(0, Math.min(100000, Math.floor(Number(item.children)))) : 0,
-      roots: Array.isArray(item.roots) ? item.roots.slice(0, 18).map(node => cleanNode(node, 0)).filter(Boolean) : []
+      roots: Array.isArray(item.roots) ? item.roots.slice(0, 28).map(node => cleanNode(node, 0)).filter(Boolean) : []
     };
   }).filter(Boolean) : [];
   return {
@@ -88,6 +88,12 @@ function buildPluginCapabilityContext(plugin = {}) {
   if (features.includes('BUILD_QUALITY_AUDIT')) lines.push('AUDIT_BUILD_QUALITY está disponible como inspección estructural de solo lectura: úsala antes/después de construcciones grandes cuando aporte valor. Interpreta sus métricas como indicios estáticos, no como prueba de Play Test ni como permiso para modificar objetos automáticamente.');
   if (features.includes('PROJECT_CONTEXT_SNAPSHOT')) lines.push('INSTANTÁNEA DE PROYECTO disponible: el plugin puede enviar una estructura limitada de servicios, nombres, clases y conteos. No contiene Script.Source, texto de UI, valores, atributos ni secretos; usa las rutas mostradas para evitar duplicados y reconstrucciones.');
   if (features.includes('STUDIO_SCREEN_CAPTURE')) lines.push('CAPTURA VISUAL DE STUDIO disponible: el usuario puede activarla expresamente desde el plugin y conceder permiso para compartir una captura PNG del viewport. Solo afirma haber visto la escena cuando exista una captura recibida en el contexto de la tarea; no solicites capturas en bucle ni infieras detalles fuera de lo visible.');
+  const snapshotReportedAt = typeof plugin.snapshotReportedAt === 'string' ? Date.parse(plugin.snapshotReportedAt) : NaN;
+  if (Number.isFinite(snapshotReportedAt)) {
+    const ageSeconds = Math.max(0, Math.floor((Date.now() - snapshotReportedAt) / 1000));
+    lines.push('Última sincronización del proyecto: hace ' + ageSeconds + ' segundos.');
+    if (ageSeconds > 90) lines.push('AVISO: la instantánea puede estar desactualizada; no afirmes conocer cambios recientes que no aparecen en ella.');
+  }
   if (plugin.projectSnapshot && typeof plugin.projectSnapshot === 'object') {
     const snapshot = plugin.projectSnapshot;
     const safeSummary = {
