@@ -8,6 +8,7 @@ const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMega
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext, sanitizeProjectSnapshot } = require('./agents/plugin-context');
 const { getFreeImageStatus } = require('./free-image-generation');
+const { createBridgeRouter } = require('./agents/bridge-router');
 
 const app = express();
 app.disable('x-powered-by');
@@ -1738,6 +1739,9 @@ app.use(express.json({
   limit: CONFIG.bodyLimit,
   strict: true
 }));
+
+// MEGA Local Bridge: pairing and read-only Roblox Studio MCP relay.
+app.use('/bridge', createBridgeRouter({ rateLimit, validClientId }));
 
 app.use(rateLimit(CONFIG.maxRequestsPerMinute));
 
