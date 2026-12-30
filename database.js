@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const { Pool } = require('pg');
+const { normalizeLearningFeedback, buildLearningContext } = require('./agents/learning-memory');
 
 function normalizeDatabaseConnectionString(connectionString) {
   if (typeof connectionString !== 'string' || !connectionString.trim()) return '';
@@ -68,6 +69,17 @@ async function ensureSchema() {
       );
       CREATE INDEX IF NOT EXISTS mega_messages_conversation_order
         ON mega_messages(conversation_id, id ASC);
+      CREATE TABLE IF NOT EXISTS mega_learning_feedback (
+        id BIGSERIAL PRIMARY KEY,
+        owner_hash CHAR(64) NOT NULL,
+        rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        outcome VARCHAR(12) NOT NULL CHECK (outcome IN ('success','partial','failure')),
+        category VARCHAR(16) NOT NULL CHECK (category IN ('build','scripting','ui','debugging','other')),
+        tags TEXT[] NOT NULL DEFAULT '{}',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS mega_learning_feedback_owner_created
+        ON mega_learning_feedback(owner_hash, created_at DESC);
     `).catch(error => {
       schemaPromise = null;
       throw error;
@@ -172,6 +184,28 @@ async function deleteConversation(clientId, id) {
   return result.rowCount > 0;
 }
 
+async function saveLearningFeedback({ clientId, feedback }) {
+  await ensureSchema();
+  const owner = ownerHash(clientId);
+  const normalized = normalizeLearningFeedback(feedback);
+  if (!normalized) throw new TypeError('Retroalimentación de aprendizaje inválida.');
+  const result = await pool.query(
+    'INSERT INTO mega_learning_feedback (owner_hash, rating, outcome, category, tags) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at AS "createdAt"',
+    [owner, normalized.rating, normalized.outcome, normalized.category, normalized.tags]
+  );
+  return { id: result.rows[0].id, createdAt: result.rows[0].createdAt, ...normalized };
+}
+
+async function getLearningContext(clientId) {
+  await ensureSchema();
+  const owner = ownerHash(clientId);
+  const result = await pool.query(
+    'SELECT rating, outcome, category, tags FROM mega_learning_feedback WHERE owner_hash = $1 ORDER BY created_at DESC LIMIT 40',
+    [owner]
+  );
+  return buildLearningContext(result.rows);
+}
+
 async function closeDatabase() {
   if (pool) await pool.end();
 }
@@ -183,6 +217,8 @@ module.exports = {
   listConversations,
   getConversation,
   deleteConversation,
+  saveLearningFeedback,
+  getLearningContext,
   closeDatabase,
   ownerHash,
   normalizeMessages,
