@@ -27,6 +27,13 @@ function constantTimeHex(candidate, expectedHex) {
   const expected = Buffer.from(expectedHex, 'hex');
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
+function equalHashHex(candidateHash, expectedHash) {
+  if (typeof candidateHash !== 'string' || typeof expectedHash !== 'string' ||
+      !/^[0-9a-f]{64}$/i.test(candidateHash) || !/^[0-9a-f]{64}$/i.test(expectedHash)) return false;
+  const candidate = Buffer.from(candidateHash, 'hex');
+  const expected = Buffer.from(expectedHash, 'hex');
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+}
 function validBearer(req) {
   const match = (req.get('authorization') || '').match(/^Bearer ([A-Za-z0-9_-]{40,100})$/);
   return match ? match[1] : '';
@@ -85,7 +92,7 @@ function createMemoryStore() {
     async getStatus({ clientId, browserSecretHash }) {
       prune();
       const session = sessions.get(clientId);
-      if (!session || !constantTimeHex(browserSecretHash, session.browserSecretHash)) return null;
+      if (!session || !equalHashHex(browserSecretHash, session.browserSecretHash)) return null;
       const connected = isActive(session);
       return {
         connected,
@@ -277,7 +284,7 @@ function createPostgresStore(pool) {
         );
         if (!session.rowCount) return { error: 'unauthorized' };
         const pending = await client.query(
-          "SELECT id, tool, args, created_at FROM mega_studio_bridge_commands WHERE session_id = $1 AND status = 'queued' ORDER BY created_at ASC FOR UPDATE SKIP LOCKED LIMIT 1",
+          "SELECT id, tool, args, created_at FROM mega_studio_bridge_commands WHERE session_id = $1 AND status = 'queued' ORDER BY created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
           [session.rows[0].id]
         );
         if (!pending.rowCount) return { command: null };
