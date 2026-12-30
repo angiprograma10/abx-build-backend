@@ -1740,10 +1740,10 @@ app.use(express.json({
   strict: true
 }));
 
+app.use(rateLimit(CONFIG.maxRequestsPerMinute));
+
 // MEGA Local Bridge: pairing and read-only Roblox Studio MCP relay.
 app.use('/bridge', createBridgeRouter({ rateLimit, validClientId }));
-
-app.use(rateLimit(CONFIG.maxRequestsPerMinute));
 
 app.get('/', (_req, res) => {
   const megaStatus = getMegaStatus();
