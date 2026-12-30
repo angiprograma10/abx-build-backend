@@ -44,6 +44,10 @@ function isConfigured() {
   return Boolean(pool);
 }
 
+function getPool() {
+  return pool;
+}
+
 async function ensureSchema() {
   if (!pool) throw new Error('DATABASE_URL no está configurada.');
   if (!schemaPromise) {
@@ -178,6 +182,7 @@ async function closeDatabase() {
 
 module.exports = {
   isConfigured,
+  getPool,
   ensureSchema,
   saveConversation,
   listConversations,
