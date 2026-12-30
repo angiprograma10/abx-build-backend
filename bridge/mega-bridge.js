@@ -22,6 +22,7 @@ let child = null;
 let stdoutReader = null;
 let nextId = 1;
 let bridgeToken = '';
+let heartbeatTimer = null;
 let stopping = false;
 let intentionalStop = false;
 const pending = new Map();
@@ -201,20 +202,29 @@ async function main() {
     if (!heartbeat.connected) throw new Error('Roblox Studio no confirmó la conexión.');
 
     log('Conectado a MEGA. Este paquete solo permite herramientas de lectura. Mantén esta terminal abierta.');
-    let lastHeartbeat = Date.now();
+    let heartbeatBusy = false;
+    heartbeatTimer = setInterval(async () => {
+      if (stopping || heartbeatBusy) return;
+      heartbeatBusy = true;
+      try {
+        await requestJson(BACKEND_URL + '/bridge/heartbeat', {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ tools })
+        });
+      } catch (error) {
+        if (error.status === 401 || error.status === 403) {
+          shutdown(String(error.message || error) + ' Se necesita volver a vincular el puente.');
+        } else {
+          log('No se pudo renovar el heartbeat: ' + String(error.message || error).slice(0, 140));
+        }
+      } finally {
+        heartbeatBusy = false;
+      }
+    }, 15000);
 
     while (!stopping) {
       try {
-        const now = Date.now();
-        if (now - lastHeartbeat >= 15000) {
-          await requestJson(BACKEND_URL + '/bridge/heartbeat', {
-            method: 'POST',
-            headers: auth,
-            body: JSON.stringify({ tools })
-          });
-          lastHeartbeat = Date.now();
-        }
-
         const poll = await requestJson(BACKEND_URL + '/bridge/next', { headers: auth });
         if (!poll.command) {
           await delay(1000);
@@ -251,6 +261,7 @@ async function main() {
       }
     }
   } finally {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
     await disconnectBackend();
     if (!stopping) shutdown();
     log('Puente detenido.');
