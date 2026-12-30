@@ -6,6 +6,7 @@ const PAIR_TTL_MS = 5 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_PENDING_COMMANDS = 10;
 const MAX_RESULT_CHARS = 2 * 1024 * 1024;
+const RESULT_TTL_MS = 3 * 60 * 1000;
 const READ_ONLY_TOOLS = new Set([
   'list_roblox_studios', 'get_studio_state', 'script_read',
   'script_search', 'script_grep', 'get_console_output', 'screen_capture'
@@ -159,8 +160,12 @@ function createBridgeRouter({ rateLimit, validClientId }) {
     if (!/^[0-9a-f-]{36}$/i.test(commandId) || !result) {
       return res.status(400).json({ ok: false, error: 'Resultado de herramienta inválido.' });
     }
-    session.results.set(commandId, { result, completedAt: Date.now() });
-    while (session.results.size > 20) session.results.delete(session.results.keys().next().value);
+    const now = Date.now();
+    for (const [id, entry] of session.results) {
+      if (now - entry.completedAt > RESULT_TTL_MS) session.results.delete(id);
+    }
+    session.results.set(commandId, { result, completedAt: now });
+    while (session.results.size > 10) session.results.delete(session.results.keys().next().value);
     return res.json({ ok: true, stored: true });
   });
 
