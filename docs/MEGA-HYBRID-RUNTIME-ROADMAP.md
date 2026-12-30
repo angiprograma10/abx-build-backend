@@ -19,6 +19,7 @@ The response identifies `providerUsed: mega-core-offline` and `degraded: true`, 
 ## Reliability boundaries
 
 - Session state, action queues, rate limits and quota ledger are currently in process memory. A Render restart clears them; multiple instances do not share them.
+- Compact Studio feedback signals (applied/failed/rejected counts by action type) are persisted per MEGA profile in PostgreSQL and reused as quality context. They are not model-weight training and contain no script source or full action payload.
 - The website and Studio plugin still need network connectivity to communicate with the Render backend.
 - Offline CORE only handles deterministic recipes that have been explicitly implemented and tested. It cannot replace a general-purpose model.
 - A successful backend response means an action passed backend validation and was returned for the plugin. It does not prove Roblox Studio applied it successfully.

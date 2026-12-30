@@ -72,6 +72,15 @@ async function ensureSchema() {
       );
       CREATE INDEX IF NOT EXISTS mega_messages_conversation_order
         ON mega_messages(conversation_id, id ASC);
+      CREATE TABLE IF NOT EXISTS mega_studio_feedback (
+        id BIGSERIAL PRIMARY KEY,
+        owner_hash CHAR(64) NOT NULL,
+        status VARCHAR(16) NOT NULL CHECK (status IN ('applied','failed','rejected')),
+        action_type VARCHAR(80) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS mega_studio_feedback_owner_recent
+        ON mega_studio_feedback(owner_hash, created_at DESC);
     `).catch(error => {
       schemaPromise = null;
       throw error;
@@ -176,6 +185,61 @@ async function deleteConversation(clientId, id) {
   return result.rowCount > 0;
 }
 
+
+function normalizeStudioFeedback(input) {
+  const status = typeof input?.status === 'string' ? input.status.trim().toLowerCase() : '';
+  const actionType = typeof input?.actionType === 'string' ? input.actionType.trim().toUpperCase() : '';
+  if (!['applied', 'failed', 'rejected'].includes(status)) {
+    throw new TypeError('Estado de resultado de Studio inválido.');
+  }
+  if (!/^[A-Z][A-Z0-9_]{1,79}$/.test(actionType)) {
+    throw new TypeError('Tipo de acción de Studio inválido.');
+  }
+  return { status, actionType };
+}
+
+async function saveStudioFeedback({ clientId, status, actionType }) {
+  await ensureSchema();
+  const owner = ownerHash(clientId);
+  const feedback = normalizeStudioFeedback({ status, actionType });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'INSERT INTO mega_studio_feedback (owner_hash, status, action_type) VALUES ($1, $2, $3)',
+      [owner, feedback.status, feedback.actionType]
+    );
+    // Keep only the 500 newest feedback signals per profile.
+    await client.query(
+      'DELETE FROM mega_studio_feedback WHERE owner_hash = $1 AND id NOT IN (SELECT id FROM mega_studio_feedback WHERE owner_hash = $1 ORDER BY id DESC LIMIT 500)',
+      [owner]
+    );
+    await client.query('COMMIT');
+    return { stored: true };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function listStudioFeedback(clientId, limit = 20) {
+  await ensureSchema();
+  const owner = ownerHash(clientId);
+  const safeLimit = Number.isInteger(limit) ? Math.max(1, Math.min(40, limit)) : 20;
+  const result = await pool.query(
+    'SELECT action_type AS "actionType", COUNT(*)::int AS total, ' +
+    "COUNT(*) FILTER (WHERE status = 'applied')::int AS applied, " +
+    "COUNT(*) FILTER (WHERE status = 'failed')::int AS failed, " +
+    "COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected, " +
+    'MAX(created_at) AS "lastSeen" FROM mega_studio_feedback ' +
+    'WHERE owner_hash = $1 GROUP BY action_type ORDER BY MAX(created_at) DESC LIMIT $2',
+    [owner, safeLimit]
+  );
+  return result.rows;
+}
+
 async function closeDatabase() {
   if (pool) await pool.end();
 }
@@ -188,6 +252,9 @@ module.exports = {
   listConversations,
   getConversation,
   deleteConversation,
+  saveStudioFeedback,
+  listStudioFeedback,
+  normalizeStudioFeedback,
   closeDatabase,
   ownerHash,
   normalizeMessages,

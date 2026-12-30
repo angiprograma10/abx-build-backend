@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ownerHash, normalizeMessages, isConfigured, normalizeDatabaseConnectionString } = require('../database');
+const { ownerHash, normalizeMessages, normalizeStudioFeedback, isConfigured, normalizeDatabaseConnectionString } = require('../database');
 
 test('MEGA history derives a stable, non-reversible owner key', () => {
   const clientId = 'angiblox-mega-client-id-123456';
@@ -56,5 +56,20 @@ test('Render external PostgreSQL SSL modes stay strict and do not trigger legacy
   assert.equal(
     normalizeDatabaseConnectionString('postgres://user:pass@db.render.com/app?sslmode=disable'),
     'postgres://user:pass@db.render.com/app?sslmode=disable'
+  );
+});
+
+test('MEGA Studio feedback accepts only bounded action outcomes', () => {
+  assert.deepEqual(
+    normalizeStudioFeedback({ status: 'applied', actionType: 'create_part' }),
+    { status: 'applied', actionType: 'CREATE_PART' }
+  );
+  assert.throws(
+    () => normalizeStudioFeedback({ status: 'unknown', actionType: 'CREATE_PART' }),
+    /Estado de resultado/
+  );
+  assert.throws(
+    () => normalizeStudioFeedback({ status: 'failed', actionType: 'create part' }),
+    /Tipo de acción/
   );
 });
