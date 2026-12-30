@@ -5,7 +5,7 @@ Primera versión del puente local entre MEGA y el servidor MCP integrado en Robl
 ## Qué hace esta versión
 
 - Inicia el servidor MCP oficial de Roblox Studio por stdio.
-- Negocia el protocolo MCP, consulta tools/list y verifica que Studio publique list_roblox_studios.
+- Detecta el protocolo MCP moderno o el legacy mediante server/discover, consulta tools/list y verifica que Studio publique list_roblox_studios.
 - Mantiene una conexión HTTPS saliente hacia el backend de MEGA.
 - Permite únicamente herramientas de lectura: listar instancias, consultar estado, leer/buscar scripts, consultar consola y capturar el viewport.
 - No abre puertos entrantes en tu PC. En Windows el proceso MCP se inicia oculto; la terminal donde ejecutas MEGA Bridge permanece visible.
@@ -37,7 +37,7 @@ El código expira a los cinco minutos y solo se puede usar una vez. El puente in
 - La sesión, las herramientas disponibles y la cola de comandos se guardan en PostgreSQL; los comandos expirados se eliminan.
 - Cada resultado debe corresponder a una consulta que ese puente haya recibido.
 - La lista de herramientas está limitada en el backend y en el cliente local. No se permite multi_edit, execute_luau, start_stop_play, save_place ni otras operaciones que cambien el proyecto.
-- Cierra el puente con Ctrl+C. El cliente avisa al backend y detiene el proceso MCP. Si la conexión se pierde, la sesión deja de mostrarse como activa y el puente debe volver a vincularse cuando su credencial ya no sea válida.
+- Cierra el puente con Ctrl+C. El cliente avisa al backend, cierra stdio de forma ordenada y fuerza el cierre del proceso MCP solo si no termina. Si la conexión se pierde, la sesión deja de mostrarse como activa y el puente debe volver a vincularse cuando su credencial ya no sea válida.
 - No compartas el código temporal ni la credencial del puente.
 
 ## Estado
