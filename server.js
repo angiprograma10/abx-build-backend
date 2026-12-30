@@ -3,11 +3,12 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
-const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, closeDatabase } = require('./database');
+const { isConfigured: historyDbConfigured, getPool, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, closeDatabase } = require('./database');
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest, getInstantChatReply } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext, sanitizeProjectSnapshot } = require('./agents/plugin-context');
 const { getFreeImageStatus } = require('./free-image-generation');
+const { createBridgeRouter } = require('./agents/bridge-router');
 
 const app = express();
 app.disable('x-powered-by');
@@ -1730,7 +1731,7 @@ app.use(cors({
     return callback(new Error('Origin not allowed by CORS'));
   },
   methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-MEGA-Bridge-Secret'],
   maxAge: 600
 }));
 
@@ -1740,6 +1741,9 @@ app.use(express.json({
 }));
 
 app.use(rateLimit(CONFIG.maxRequestsPerMinute));
+
+// MEGA Local Bridge: pairing and read-only Roblox Studio MCP relay.
+app.use('/bridge', createBridgeRouter({ rateLimit, validClientId, pool: getPool() }));
 
 app.get('/', (_req, res) => {
   const megaStatus = getMegaStatus();
