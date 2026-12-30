@@ -2,29 +2,55 @@
 
 const readline = require('node:readline');
 const { spawn } = require('node:child_process');
+const { access } = require('node:fs/promises');
 const path = require('node:path');
 
 const BACKEND_URL = (process.env.MEGA_BACKEND_URL || 'https://abx-build-backend.onrender.com').replace(/\/+$/, '');
-const pairArg = process.argv.find((value, index) => process.argv[index - 1] === '--pair');
-const pairingCode = pairArg || process.env.MEGA_PAIRING_CODE || '';
+const pairArgIndex = process.argv.indexOf('--pair');
+const pairingCode = pairArgIndex >= 0 ? (process.argv[pairArgIndex + 1] || '') : (process.env.MEGA_PAIRING_CODE || '');
 const ALLOWED_TOOLS = new Set([
   'list_roblox_studios', 'get_studio_state', 'script_read', 'script_search',
   'script_grep', 'get_console_output', 'screen_capture'
 ]);
-if (!pairingCode) {
-  console.error('Falta el código temporal. Abre MEGA → Ajustes → Conectar Roblox Studio.');
+
+if (!pairingCode || !/^[A-Za-z0-9_-]{10}$/.test(pairingCode)) {
+  console.error('Falta un código temporal válido. Abre MEGA → Studio MCP → Generar código.');
   process.exit(2);
 }
 
-let child;
+let child = null;
+let stdoutReader = null;
 let nextId = 1;
-let stdoutReader;
-const pending = new Map();
+let bridgeToken = '';
 let stopping = false;
-function log(message) { console.log('[MEGA Bridge] ' + message); }
+let intentionalStop = false;
+const pending = new Map();
 
+function log(message) {
+  console.log('[MEGA Bridge] ' + message);
+}
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+function shutdown(reason = '') {
+  if (stopping) return;
+  stopping = true;
+  if (reason) log(reason);
+  if (stdoutReader) stdoutReader.close();
+  if (child && child.exitCode === null && !child.killed) {
+    intentionalStop = true;
+    child.kill();
+  }
+  for (const entry of pending.values()) {
+    clearTimeout(entry.timer);
+    entry.reject(new Error('El puente se está cerrando.'));
+  }
+  pending.clear();
+}
 function sendRpc(method, params = {}, timeoutMs = 20000) {
-  if (!child || !child.stdin.writable) return Promise.reject(new Error('El proceso MCP no está disponible.'));
+  if (stopping || !child || !child.stdin || !child.stdin.writable) {
+    return Promise.reject(new Error('El proceso MCP no está disponible.'));
+  }
   const id = nextId++;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -32,68 +58,98 @@ function sendRpc(method, params = {}, timeoutMs = 20000) {
       reject(new Error('Tiempo de espera agotado en MCP: ' + method));
     }, timeoutMs);
     pending.set(id, { resolve, reject, timer });
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    const message = JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n';
+    child.stdin.write(message, error => {
+      if (!error) return;
+      const entry = pending.get(id);
+      if (!entry) return;
+      pending.delete(id);
+      clearTimeout(entry.timer);
+      reject(error);
+    });
   });
 }
 function notify(method, params = {}) {
-  if (child && child.stdin.writable) child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, params }) + '\n');
+  if (!stopping && child && child.stdin && child.stdin.writable) {
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, params }) + '\n');
+  }
 }
 function startMcpProcess() {
   if (process.platform === 'win32') {
     const localAppData = process.env.LOCALAPPDATA;
-    if (!localAppData) throw new Error('No se encontró LOCALAPPDATA de Windows.');
+    if (!localAppData) throw new Error('Windows no proporcionó la carpeta LOCALAPPDATA.');
     const batchPath = path.join(localAppData, 'Roblox', 'mcp.bat');
-    child = spawn('cmd.exe', ['/d', '/s', '/c', '"' + batchPath + '"'], {
-      windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']
+    return access(batchPath).then(() => {
+      child = spawn('cmd.exe', ['/d', '/c', 'call "' + batchPath + '"'], {
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe']
+      });
+    }).catch(error => {
+      if (error && error.code === 'ENOENT') {
+        throw new Error('No se encontró Roblox\\\\mcp.bat. Actualiza Roblox Studio y vuelve a intentarlo.');
+      }
+      throw error;
     });
-  } else if (process.platform === 'darwin') {
-    child = spawn('/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP', [], {
-      stdio: ['pipe', 'pipe', 'pipe']
-    });
-  } else {
-    throw new Error('Esta primera versión admite Windows y macOS.');
   }
+  if (process.platform === 'darwin') {
+    const binaryPath = '/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP';
+    return access(binaryPath).then(() => {
+      child = spawn(binaryPath, [], { stdio: ['pipe', 'pipe', 'pipe'] });
+    }).catch(() => {
+      throw new Error('No se encontró StudioMCP en la ruta estándar de macOS.');
+    });
+  }
+  throw new Error('Esta versión del puente admite Windows y macOS; Linux aún no está implementado.');
+}
+function attachMcpProcessHandlers() {
   child.stderr.on('data', data => {
     const message = String(data).trim();
     if (message) log('MCP: ' + message.slice(0, 300));
   });
-  child.on('exit', code => {
-    for (const entry of pending.values()) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error('El proceso MCP terminó.'));
-    }
-    pending.clear();
-    if (!stopping) log('El proceso MCP terminó (código ' + code + ').');
+  child.on('error', error => {
+    shutdown('No se pudo iniciar el proceso MCP: ' + String(error.message || error).slice(0, 180));
   });
-  stdoutReader = readline.createInterface({ input: child.stdout });
+  child.on('exit', code => {
+    if (!intentionalStop) shutdown('El proceso MCP terminó (código ' + code + ').');
+  });
+  stdoutReader = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
   stdoutReader.on('line', line => {
+    if (!line.trim()) return;
     let message;
-    try { message = JSON.parse(line); } catch { return; }
+    try { message = JSON.parse(line); } catch {
+      log('Se recibió una línea no JSON desde MCP; se ignoró.');
+      return;
+    }
     if (message.id === undefined || message.id === null) return;
     const entry = pending.get(message.id);
     if (!entry) return;
     pending.delete(message.id);
     clearTimeout(entry.timer);
-    if (message.error) entry.reject(new Error(message.error.message || 'Error MCP.'));
-    else entry.resolve(message.result || {});
+    if (message.error) {
+      entry.reject(new Error(message.error.message || 'Error del servidor MCP.'));
+    } else {
+      entry.resolve(message.result || {});
+    }
   });
 }
 async function initializeMcp() {
-  startMcpProcess();
+  await startMcpProcess();
+  if (!child) throw new Error('No se pudo iniciar Roblox Studio MCP.');
+  attachMcpProcessHandlers();
   const initialized = await sendRpc('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'mega-local-bridge', version: '0.1.0' }
+    clientInfo: { name: 'mega-local-bridge', version: '0.2.0' }
   });
-  if (!initialized.protocolVersion) throw new Error('El servidor MCP no respondió a initialize.');
+  if (!initialized.protocolVersion) throw new Error('El servidor MCP no confirmó el protocolo.');
   notify('notifications/initialized');
   const listed = await sendRpc('tools/list', {});
-  const tools = Array.isArray(listed.tools) ? listed.tools : [];
-  const allowed = tools.map(tool => tool.name).filter(name => ALLOWED_TOOLS.has(name));
+  const available = Array.isArray(listed.tools) ? listed.tools.map(item => item?.name).filter(name => typeof name === 'string') : [];
+  const allowed = [...new Set(available.filter(name => ALLOWED_TOOLS.has(name)))];
   if (!allowed.includes('list_roblox_studios')) {
-    throw new Error('Roblox Studio no publicó list_roblox_studios.');
+    throw new Error('Roblox Studio no publicó list_roblox_studios. Comprueba que Studio MCP esté habilitado y actualizado.');
   }
-  log('MCP iniciado. Herramientas de solo lectura: ' + allowed.join(', '));
+  log('MCP iniciado. Herramientas de solo lectura disponibles: ' + allowed.join(', '));
   return allowed;
 }
 async function requestJson(url, options = {}) {
@@ -103,61 +159,106 @@ async function requestJson(url, options = {}) {
     signal: AbortSignal.timeout(15000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || ('HTTP ' + response.status));
+  if (!response.ok) {
+    const error = new Error(data.error || ('El backend respondió HTTP ' + response.status + '.'));
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
+async function disconnectBackend() {
+  if (!bridgeToken) return;
+  try {
+    await requestJson(BACKEND_URL + '/bridge/disconnect', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + bridgeToken },
+      body: '{}'
+    });
+  } catch (_) {
+    // La sesión también expira por heartbeat si no se puede avisar al backend.
+  }
+  bridgeToken = '';
+}
 async function main() {
-  const claim = await requestJson(BACKEND_URL + '/bridge/pair/claim', {
-    method: 'POST', body: JSON.stringify({ pairingCode })
-  });
-  const token = claim.bridgeToken;
-  if (!token) throw new Error('El backend no devolvió credenciales del puente.');
-  const tools = await initializeMcp();
-  const auth = { authorization: 'Bearer ' + token };
-  await requestJson(BACKEND_URL + '/bridge/heartbeat', {
-    method: 'POST', headers: auth, body: JSON.stringify({ tools })
-  });
-  log('Conectado a MEGA. Esta versión solo permite consultas de lectura.');
-  let lastHeartbeat = Date.now();
-  while (!stopping) {
-    try {
-      if (Date.now() - lastHeartbeat >= 15000) {
-        await requestJson(BACKEND_URL + '/bridge/heartbeat', {
-          method: 'POST', headers: auth, body: JSON.stringify({ tools })
-        });
-        lastHeartbeat = Date.now();
-      }
-      const poll = await requestJson(BACKEND_URL + '/bridge/next', { headers: auth });
-      if (!poll.command) {
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        continue;
-      }
-      const { id, tool, args } = poll.command;
-      let result;
+  try {
+    log('Iniciando el canal local de Roblox Studio MCP…');
+    const tools = await initializeMcp();
+    if (stopping) return;
+
+    const claim = await requestJson(BACKEND_URL + '/bridge/pair/claim', {
+      method: 'POST',
+      body: JSON.stringify({ pairingCode })
+    });
+    bridgeToken = claim.bridgeToken || '';
+    if (!bridgeToken) throw new Error('El backend no entregó la credencial del puente.');
+
+    const auth = { authorization: 'Bearer ' + bridgeToken };
+    const heartbeat = await requestJson(BACKEND_URL + '/bridge/heartbeat', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ tools })
+    });
+    if (!heartbeat.connected) throw new Error('Roblox Studio no confirmó la conexión.');
+
+    log('Conectado a MEGA. Este paquete solo permite herramientas de lectura. Mantén esta terminal abierta.');
+    let lastHeartbeat = Date.now();
+
+    while (!stopping) {
       try {
-        if (!ALLOWED_TOOLS.has(tool)) throw new Error('Herramienta no permitida por el puente.');
-        result = await sendRpc('tools/call', { name: tool, arguments: args || {} }, 45000);
+        const now = Date.now();
+        if (now - lastHeartbeat >= 15000) {
+          await requestJson(BACKEND_URL + '/bridge/heartbeat', {
+            method: 'POST',
+            headers: auth,
+            body: JSON.stringify({ tools })
+          });
+          lastHeartbeat = Date.now();
+        }
+
+        const poll = await requestJson(BACKEND_URL + '/bridge/next', { headers: auth });
+        if (!poll.command) {
+          await delay(1000);
+          continue;
+        }
+        const command = poll.command;
+        let result;
+        try {
+          if (!ALLOWED_TOOLS.has(command.tool) || !tools.includes(command.tool)) {
+            throw new Error('Herramienta no permitida o no publicada por esta versión de Studio.');
+          }
+          result = await sendRpc('tools/call', {
+            name: command.tool,
+            arguments: command.args || {}
+          }, 45000);
+        } catch (error) {
+          result = {
+            isError: true,
+            content: [{ type: 'text', text: String(error.message || error).slice(0, 1200) }]
+          };
+        }
+        await requestJson(BACKEND_URL + '/bridge/result', {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ commandId: command.id, result })
+        });
       } catch (error) {
-        result = { isError: true, content: [{ type: 'text', text: String(error.message || error).slice(0, 1200) }] };
+        if (error.status === 401 || error.status === 403) {
+          shutdown(String(error.message || error) + ' Se necesita volver a vincular el puente.');
+          break;
+        }
+        log('Conexión temporalmente interrumpida: ' + String(error.message || error).slice(0, 180));
+        await delay(2500);
       }
-      await requestJson(BACKEND_URL + '/bridge/result', {
-        method: 'POST', headers: auth, body: JSON.stringify({ commandId: id, result })
-      });
-    } catch (error) {
-      log('Conexión temporalmente interrumpida: ' + String(error.message || error).slice(0, 180));
-      await new Promise(resolve => setTimeout(resolve, 2500));
     }
+  } finally {
+    await disconnectBackend();
+    if (!stopping) shutdown();
+    log('Puente detenido.');
   }
 }
-function shutdown() {
-  if (stopping) return;
-  stopping = true;
-  if (child) child.kill();
-  if (stdoutReader) stdoutReader.close();
-  log('Puente detenido.');
-}
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+
+process.once('SIGINT', () => shutdown('Cierre solicitado desde la terminal.'));
+process.once('SIGTERM', () => shutdown('El sistema solicitó cerrar el puente.'));
 main().catch(error => {
   console.error('[MEGA Bridge] ' + String(error.message || error));
   shutdown();
