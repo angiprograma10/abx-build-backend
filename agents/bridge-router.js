@@ -112,7 +112,7 @@ function createMemoryStore() {
     async enqueue({ clientId, browserSecretHash, command }) {
       prune();
       const session = sessions.get(clientId);
-      if (!session || !constantTimeHex(browserSecretHash, session.browserSecretHash) || !isActive(session)) {
+      if (!session || !equalHashHex(browserSecretHash, session.browserSecretHash) || !isActive(session)) {
         return { error: 'disconnected' };
       }
       const pending = [...commands.values()].filter(item =>
