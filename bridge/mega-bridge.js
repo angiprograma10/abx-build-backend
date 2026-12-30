@@ -48,7 +48,13 @@ function shutdown(reason = '') {
   if (stdoutReader) stdoutReader.close();
   if (child && child.exitCode === null && !child.killed) {
     intentionalStop = true;
-    child.kill();
+    const forceStop = setTimeout(() => {
+      if (child && child.exitCode === null && !child.killed) child.kill();
+    }, 3000);
+    if (typeof forceStop.unref === 'function') forceStop.unref();
+    child.once('exit', () => clearTimeout(forceStop));
+    if (child.stdin && child.stdin.writable) child.stdin.end();
+    else child.kill();
   }
   for (const entry of pending.values()) {
     clearTimeout(entry.timer);
