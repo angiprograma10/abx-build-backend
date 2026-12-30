@@ -118,14 +118,18 @@ async function main() {
     method: 'POST', headers: auth, body: JSON.stringify({ tools })
   });
   log('Conectado a MEGA. Esta versión solo permite consultas de lectura.');
+  let lastHeartbeat = Date.now();
   while (!stopping) {
     try {
-      await requestJson(BACKEND_URL + '/bridge/heartbeat', {
-        method: 'POST', headers: auth, body: JSON.stringify({ tools })
-      });
+      if (Date.now() - lastHeartbeat >= 15000) {
+        await requestJson(BACKEND_URL + '/bridge/heartbeat', {
+          method: 'POST', headers: auth, body: JSON.stringify({ tools })
+        });
+        lastHeartbeat = Date.now();
+      }
       const poll = await requestJson(BACKEND_URL + '/bridge/next', { headers: auth });
       if (!poll.command) {
-        await new Promise(resolve => setTimeout(resolve, 900));
+        await new Promise(resolve => setTimeout(resolve, 1200));
         continue;
       }
       const { id, tool, args } = poll.command;
@@ -148,7 +152,6 @@ async function main() {
 function shutdown() {
   if (stopping) return;
   stopping = true;
-  notify('notifications/cancelled', { reason: 'MEGA Bridge cerrado por el usuario.' });
   if (child) child.kill();
   if (stdoutReader) stdoutReader.close();
   log('Puente detenido.');
