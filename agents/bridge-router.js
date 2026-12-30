@@ -20,13 +20,6 @@ function sha256(value) {
 function hashHex(value) {
   return sha256(value).toString('hex');
 }
-function constantTimeHex(candidate, expectedHex) {
-  if (typeof candidate !== 'string' || typeof expectedHex !== 'string' ||
-      !/^[0-9a-f]{64}$/i.test(expectedHex)) return false;
-  const actual = sha256(candidate);
-  const expected = Buffer.from(expectedHex, 'hex');
-  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
-}
 function equalHashHex(candidateHash, expectedHash) {
   if (typeof candidateHash !== 'string' || typeof expectedHash !== 'string' ||
       !/^[0-9a-f]{64}$/i.test(candidateHash) || !/^[0-9a-f]{64}$/i.test(expectedHash)) return false;
@@ -149,7 +142,7 @@ function createMemoryStore() {
     async readResult({ clientId, browserSecretHash, commandId }) {
       prune();
       const session = sessions.get(clientId);
-      if (!session || !constantTimeHex(browserSecretHash, session.browserSecretHash)) return { error: 'unauthorized' };
+      if (!session || !equalHashHex(browserSecretHash, session.browserSecretHash)) return { error: 'unauthorized' };
       const command = commands.get(commandId);
       if (!command || command.clientId !== clientId || command.status !== 'completed') return { result: null };
       commands.delete(commandId);
