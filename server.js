@@ -3,7 +3,7 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
-const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, closeDatabase } = require('./database');
+const { isConfigured: historyDbConfigured, ensureSchema, saveConversation, listConversations, getConversation, deleteConversation, saveLearningFeedback, getLearningContext, closeDatabase } = require('./database');
 const { isMegaModel, isPaidMegaTier, getMegaCatalog, getMegaStatus, generateMegaResponse, generateMegaDesignOptions, isVisualDesignRequest, isComplexGeometryRequest, getInstantChatReply } = require('./mega-ai');
 const { buildOfflineResponse } = require('./mega-core');
 const { buildPluginCapabilityContext, sanitizeProjectSnapshot } = require('./agents/plugin-context');
@@ -1766,7 +1766,7 @@ app.get('/', (_req, res) => {
       'session-queue', 'action-validation',
       'roblox-create-edit-inspect', 'mega-specialist-models',
       'mega-director-orchestration', 'gemini-only-inference',
-      'daily-token-quota', 'robust-json-extraction'
+      'daily-token-quota', 'robust-json-extraction', 'private-learning-feedback-memory'
     ]
   });
 });
@@ -1913,6 +1913,19 @@ app.post('/usage', rateLimit(60), (req, res) => {
   const clientId = validClientId(req.body?.clientId);
   if (!clientId) return res.status(400).json({ ok: false, error: 'Identificador de usuario inválido.' });
   return res.json({ ok: true, usage: usageFor(clientId) });
+});
+
+app.post('/learning/feedback', rateLimit(30), async (req, res) => {
+  const clientId = validClientId(req.body?.clientId);
+  if (!clientId) return res.status(400).json({ ok: false, error: 'Identificador de perfil inválido.' });
+  if (!historyDbConfigured()) return historyUnavailable(res);
+  try {
+    const feedback = await saveLearningFeedback({ clientId, feedback: req.body });
+    return res.status(201).json({ ok: true, stored: true, feedback });
+  } catch (error) {
+    console.warn('[MEGA_LEARNING] feedback_rejected', cleanText(error?.message, 120));
+    return res.status(400).json({ ok: false, error: 'La retroalimentación no es válida.' });
+  }
 });
 
 function validConversationId(value) {
@@ -3262,9 +3275,16 @@ app.post('/chat', rateLimit(CONFIG.maxChatRequestsPerMinute), async (req, res) =
     let prefetchedPayload = null;
 
     if (selectedProvider === 'mega') {
+      const learningContext = historyDbConfigured()
+        ? await getLearningContext(clientId).catch(error => {
+            console.warn('[MEGA_LEARNING] context_unavailable', cleanText(error?.message, 120));
+            return '';
+          })
+        : '';
       const baseMegaProjectContext = [
         buildProjectMemoryContext(session.projectMemory),
-        buildPluginCapabilityContext(session.plugin)
+        buildPluginCapabilityContext(session.plugin),
+        learningContext
       ].filter(Boolean).join('\n\n');
       const megaRequest = {
         selectedModel: model,
