@@ -27,6 +27,9 @@ let child = null;
 let stdoutReader = null;
 let nextId = 1;
 let bridgeToken = '';
+let mcpEra = 'legacy';
+let mcpProtocolVersion = '2025-11-25';
+const MCP_CLIENT_INFO = { name: 'mega-local-bridge', version: '0.3.0' };
 let heartbeatTimer = null;
 let stopping = false;
 let intentionalStop = false;
@@ -132,31 +135,89 @@ function attachMcpProcessHandlers() {
     pending.delete(message.id);
     clearTimeout(entry.timer);
     if (message.error) {
-      entry.reject(new Error(message.error.message || 'Error del servidor MCP.'));
+      const error = new Error(message.error.message || 'Error del servidor MCP.');
+      error.rpcCode = message.error.code;
+      error.rpcData = message.error.data;
+      entry.reject(error);
     } else {
       entry.resolve(message.result || {});
     }
   });
 }
+function modernMeta() {
+  return {
+    'io.modelcontextprotocol/protocolVersion': mcpProtocolVersion,
+    'io.modelcontextprotocol/clientInfo': MCP_CLIENT_INFO,
+    'io.modelcontextprotocol/clientCapabilities': {}
+  };
+}
 async function initializeMcp() {
   await startMcpProcess();
   if (!child) throw new Error('No se pudo iniciar Roblox Studio MCP.');
   attachMcpProcessHandlers();
-  const initialized = await sendRpc('initialize', {
-    protocolVersion: '2024-11-05',
-    capabilities: {},
-    clientInfo: { name: 'mega-local-bridge', version: '0.2.0' }
-  });
-  if (!initialized.protocolVersion) throw new Error('El servidor MCP no confirmó el protocolo.');
-  notify('notifications/initialized');
-  const listed = await sendRpc('tools/list', {});
-  const available = Array.isArray(listed.tools) ? listed.tools.map(item => item?.name).filter(name => typeof name === 'string') : [];
+
+  let modernSupported = null;
+  try {
+    const discovery = await sendRpc('server/discover', {
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+        'io.modelcontextprotocol/clientInfo': MCP_CLIENT_INFO,
+        'io.modelcontextprotocol/clientCapabilities': {}
+      }
+    }, 3500);
+    if (Array.isArray(discovery.supportedVersions) && discovery.supportedVersions.length) {
+      modernSupported = discovery.supportedVersions;
+    } else {
+      throw new Error('Respuesta server/discover incompleta.');
+    }
+  } catch (error) {
+    if (error.rpcCode === -32022 && Array.isArray(error.rpcData?.supported) && error.rpcData.supported.length) {
+      modernSupported = error.rpcData.supported;
+    } else {
+      // La especificación MCP indica que un error no reconocido o timeout al
+      // sondear server/discover identifica un servidor legacy en stdio.
+      mcpEra = 'legacy';
+    }
+  }
+
+  let listed;
+  if (modernSupported) {
+    const selected = modernSupported.find(version => version === '2026-07-28') || modernSupported[0];
+    if (typeof selected !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(selected)) {
+      throw new Error('Roblox Studio anunció una versión MCP moderna no reconocida.');
+    }
+    mcpEra = 'modern';
+    mcpProtocolVersion = selected;
+    listed = await sendRpc('tools/list', { _meta: modernMeta() });
+    log('Protocolo MCP moderno detectado (' + selected + ').');
+  } else {
+    const initialized = await sendRpc('initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: MCP_CLIENT_INFO
+    });
+    if (!initialized.protocolVersion) throw new Error('El servidor MCP no confirmó el protocolo legacy.');
+    mcpEra = 'legacy';
+    mcpProtocolVersion = initialized.protocolVersion;
+    notify('notifications/initialized');
+    listed = await sendRpc('tools/list', {});
+    log('Protocolo MCP legacy detectado (' + mcpProtocolVersion + ').');
+  }
+
+  const available = Array.isArray(listed.tools)
+    ? listed.tools.map(item => item?.name).filter(name => typeof name === 'string')
+    : [];
   const allowed = [...new Set(available.filter(name => ALLOWED_TOOLS.has(name)))];
   if (!allowed.includes('list_roblox_studios')) {
     throw new Error('Roblox Studio no publicó list_roblox_studios. Comprueba que Studio MCP esté habilitado y actualizado.');
   }
   log('MCP iniciado. Herramientas de solo lectura disponibles: ' + allowed.join(', '));
   return allowed;
+}
+function mcpCallParams(tool, args) {
+  const params = { name: tool, arguments: args || {} };
+  if (mcpEra === 'modern') params._meta = modernMeta();
+  return params;
 }
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
@@ -241,10 +302,7 @@ async function main() {
           if (!ALLOWED_TOOLS.has(command.tool) || !tools.includes(command.tool)) {
             throw new Error('Herramienta no permitida o no publicada por esta versión de Studio.');
           }
-          result = await sendRpc('tools/call', {
-            name: command.tool,
-            arguments: command.args || {}
-          }, 45000);
+          result = await sendRpc('tools/call', mcpCallParams(command.tool, command.args), 45000);
         } catch (error) {
           result = {
             isError: true,
