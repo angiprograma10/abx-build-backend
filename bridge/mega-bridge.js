@@ -6,6 +6,11 @@ const { access } = require('node:fs/promises');
 const path = require('node:path');
 
 const BACKEND_URL = (process.env.MEGA_BACKEND_URL || 'https://abx-build-backend.onrender.com').replace(/\/+$/, '');
+const NODE_MAJOR = Number(process.versions.node.split('.')[0]);
+if (!Number.isInteger(NODE_MAJOR) || NODE_MAJOR < 24) {
+  console.error('[MEGA Bridge] Necesita Node.js 24 LTS o 26 LTS. Actualiza Node.js y vuelve a intentarlo.');
+  process.exit(2);
+}
 const pairArgIndex = process.argv.indexOf('--pair');
 const pairingCode = pairArgIndex >= 0 ? (process.argv[pairArgIndex + 1] || '') : (process.env.MEGA_PAIRING_CODE || '');
 const ALLOWED_TOOLS = new Set([
