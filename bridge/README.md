@@ -14,7 +14,7 @@ Primera versión del puente local entre MEGA y el servidor MCP integrado en Robl
 ## Requisitos
 
 - Windows 10/11 o macOS.
-- Node.js 18 o posterior.
+- Node.js 24 LTS o Node.js 26 LTS.
 - Roblox Studio actualizado, con Enable Studio as MCP server activado.
 - Backend MEGA desplegado con las rutas bridge y PostgreSQL disponible.
 
