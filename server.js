@@ -1702,9 +1702,9 @@ function buildStudioLearningContext(rows) {
     rejected: Number(row.rejected) || 0
   })).filter(row => row.actionType && row.total > 0);
   if (!summary.length) return '';
-  return 'SEÑALES HISTÓRICAS DE RESULTADOS DEL PLUGIN (resumen agregado y persistente del perfil; no representa el estado actual del proyecto):\\n' +
+  return 'SEÑALES HISTÓRICAS DE RESULTADOS DEL PLUGIN (resumen agregado y persistente del perfil; no representa el estado actual del proyecto):\n' +
     JSON.stringify(summary) +
-    '\\nUsa estos datos solo como señales de calidad por familia de acción. No asumas que una acción nueva tendrá éxito por estadísticas pasadas, no inventes capacidades y valida cada salida con el contrato actual.';
+    '\nUsa estos datos solo como señales de calidad por familia de acción. No asumas que una acción nueva tendrá éxito por estadísticas pasadas, no inventes capacidades y valida cada salida con el contrato actual.';
 }
 
 function makeOfflineFallback(message, clientId) {
